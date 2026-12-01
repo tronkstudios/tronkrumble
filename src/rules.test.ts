@@ -1,2 +1,24 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {impact,winner} from './rules';
-test('guard reduces damage',()=>assert.ok(impact('jab',0,true,false).damage<impact('jab',0,false,false).damage));test('grab bypasses guard',()=>assert.equal(impact('grab',0,true,false).damage,12));test('damage increases knockback',()=>assert.ok(impact('heavy',100,false,false).force>impact('heavy',0,false,false).force));test('lives take priority',()=>assert.equal(winner({lives:2,damage:100},{lives:1,damage:0}),1));
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { attackSpec, hitOutcome, inArc, survivalResult } from './rules';
+
+test('a frontal guard consumes stamina and breaks against heavier hits', () => {
+  assert.equal(hitOutcome('jab', true, 'block', 25), 'block');
+  assert.equal(hitOutcome('heavy', true, 'block', 25), 'break');
+  assert.equal(hitOutcome('heavy', false, 'block', 100), 'hit');
+});
+test('parry covers the front only', () => {
+  assert.equal(hitOutcome('heavy', true, 'parry', 0), 'parry');
+  assert.equal(hitOutcome('jab', false, 'parry', 100), 'hit');
+  assert.equal(inArc(0, 1, 0, .38), true);
+  assert.equal(inArc(0, -1, 0, .38), false);
+});
+test('fighter styles change timing and reach', () => {
+  assert.ok(attackSpec('heavy', 'pico').active < attackSpec('heavy', 'bronko').active);
+  assert.ok(attackSpec('jab', 'rusty').reach > attackSpec('jab', 'krakx').reach);
+});
+test('survival ends with one fighter or a simultaneous elimination', () => {
+  assert.equal(survivalResult([true, true]), undefined);
+  assert.equal(survivalResult([false, true]), 1);
+  assert.equal(survivalResult([false, false]), null);
+});

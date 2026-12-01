@@ -1,0 +1,52 @@
+# TRONK RUMBLE · Documento maestro
+
+## Corte 0.4 · 1 de diciembre de 2026
+
+TRONK RUMBLE es un juego 3D de combate cuerpo a cuerpo de Tronk Studios. El primer corte jugable es un duelo de **Supervivencia** en **La Turbina**. Tiene una ronda, 100 PV por luchador y ninguna reaparición. El último luchador que siga en la arena y con vida gana. Una eliminación simultánea produce un empate.
+
+La visión de lanzamiento es un juego gratuito para Steam y navegador, con estética cartoon y estilos de lucha distintos. Todos los personajes se desbloquearán jugando. Skins, otros cosméticos y pases de batalla financiarán el juego sin ventajas competitivas. Cada modo que llegue al lanzamiento debe tener al menos cinco mapas originales.
+
+## Auditoría de la versión 0.3
+
+- El ZIP contenía TypeScript, Vite, Three.js, Rapier, cuatro pruebas y tres arenas que compartían la misma colisión. La compilación de la base pasó tras instalar dependencias en este entorno. Se añadió el archivo de bloqueo.
+- El ataque original se resolvía inmediatamente al pulsar una tecla. La caída era la única eliminación, el daño acumulado servía para calcular el empuje y el criterio de tiempo era distinto del de Supervivencia. La cámara tenía una posición fija. La captura original arrancaba la simulación sin garantizar la carga de ambos modelos.
+- Blender 4.3.2 importó los nueve originales. Los archivos adjuntos por separado coinciden byte por byte con los del ZIP, incluida la copia duplicada del FBX de Bur. Los FBX y sus 16 texturas y los cinco GLB se conservan íntegros. Comprueba los 25 archivos con `sha256sum -c docs/originales.sha256`.
+- Los originales no traían animaciones. Se exportaron diez clips por personaje sobre sus propios huesos. El proceso conserva las mallas con pesos, reconecta los cuatro juegos de texturas FBX, y omite la malla auxiliar independiente `Icosphere` de los cinco GLB de ejecución. La textura combinada de metalicidad y rugosidad de tamaño superior a 2048 se reduce en la copia de ejecución. El origen permanece completo.
+
+| Luchador | Origen | Huesos originales importados | Ataque característico |
+| --- | --- | ---: | --- |
+| Bronko | FBX | 65 | Martillazo descendente de brazo |
+| Pico | FBX | 65 | Patada derecha veloz |
+| Rusty | FBX | 65 | Directo de alcance largo |
+| Bur | FBX | 65 | Barrido corto de brazo |
+| Rexx | GLB | 50 | Gancho derecho |
+| Krakx | GLB | 51 | Codazo izquierdo sobre rig propio |
+| Wartis | GLB | 40 | Patada zurda |
+| Burgor | GLB | 52 | Golpe fuerte con ambos brazos |
+| Lornton | GLB | 52 | Barrido amplio de brazo |
+
+Los clips son animaciones in-place generadas y horneadas en Blender con perfiles, poses, ritmo y lado dominante por personaje. La exportación de Pico incluye un nodo auxiliar adicional. Los clips están preparados para iterar en anticipación, contacto de pies y silueta. La captura de inspección permite revisar la deformación con la malla y los huesos superpuestos.
+
+## Combate y arquitectura
+
+`src/rules.ts` contiene las ventanas de ataque y los perfiles. `src/match.ts` avanza Rapier a 60 Hz y consume la misma estructura de entrada para teclado e IA. Ataques, guardia y parry dependen de la orientación. Los golpes y sus defensas se resuelven desde el mismo estado previo al impacto, para permitir intercambios simultáneos. El salto y la esquiva consultan el suelo de Rapier. La expulsión cuenta al cruzar el plano inferior bajo la plataforma.
+
+La guardia reduce el empuje y consume resistencia. Un golpe que supera la resistencia rompe la guardia. El parry cuesta resistencia, abre una ventana breve y deja al atacante expuesto si acierta. La esquiva exige suelo y tiene invulnerabilidad breve. Los ataques básicos y fuertes tienen anticipación, ventana activa y recuperación. El daño acumulado aumenta el empuje hasta el límite que marca la vida restante.
+
+`src/models.ts` carga los GLB, clona los esqueletos y reproduce los clips. El progreso visual de las acciones se deriva del mismo reloj que la simulación. `src/arena.ts` dibuja el disco de la turbina, los paneles, las señales de borde y las torres que lo rodean. La colisión del suelo usa el mismo radio del disco. La escenografía exterior queda fuera del área jugable. La cámara sigue el punto medio y ajusta la distancia según la separación de los luchadores. Los sonidos utilizan síntesis Web Audio y paneo. El juego minimiza las sacudidas con la preferencia de movimiento reducido.
+
+## Verificación del corte 0.4
+
+- Vite generó la compilación de producción con TypeScript estricto. Vite señaló el tamaño del paquete JavaScript, que contiene el runtime WebAssembly de Rapier.
+- Las siete pruebas de reglas y simulación pasaron. Cubren anticipación, un impacto por ataque, guardia, parry, esquiva, salto, PV, expulsión y eliminación simultánea.
+- Playwright ejecutó el juego de producción en Chromium. Verificó los nueve skins y los diez clips por personaje. Completó un duelo local por expulsión, la revancha local por KO y el duelo contra la IA por expulsión tras recibir daño. Probó salto, esquiva, parry, reinicio de PV y retorno al menú.
+- Se revisaron las capturas del plantel con mallas y esqueletos superpuestos en movimiento. El salto produjo una señal Web Audio finita en renderizado offline. La evaluación de la mezcla con altavoces o auriculares sigue pendiente.
+- Se comprobó el manifiesto SHA-256 de los 25 archivos originales.
+
+## Pendiente antes de lanzamiento
+
+- Sesiones de Supabase Auth, perfiles, progresión y desbloqueos validados por servidor y protegidos con RLS. El entorno de esta entrega carece de un proyecto Supabase conectado.
+- Multijugador online con simulación autoritativa, sincronización, validación de entradas, reconexión y pruebas con latencia. Supabase queda previsto para identidad, salas y servicios, con evaluación de un servidor dedicado para partidas competitivas.
+- Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
+- Cuatro arenas adicionales para Supervivencia y cinco por cada modo adicional que se confirme para el lanzamiento. Los tres escenarios provisionales quedan documentados como prototipos históricos.
+- Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.

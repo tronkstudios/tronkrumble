@@ -1,4 +1,50 @@
-export type Attack = 'jab'|'heavy'|'special'|'grab'|'slam';
-export const attacks: Record<Attack,{damage:number;force:number;range:number;cooldown:number;lift:number}>={jab:{damage:8,force:3,range:1.9,cooldown:.32,lift:1.5},heavy:{damage:18,force:6,range:2.4,cooldown:.85,lift:4},special:{damage:25,force:7,range:2.8,cooldown:2.5,lift:7},grab:{damage:12,force:8,range:1.5,cooldown:1.3,lift:3},slam:{damage:16,force:5,range:2.7,cooldown:1,lift:3}};
-export function impact(attack:Attack,damage:number,blocking:boolean,powered:boolean){const a=attacks[attack];const guard=blocking&&attack!=='grab'?.2:1;const dealt=a.damage*guard*(powered?1.35:1);return {damage:dealt,force:a.force*(1+(damage+dealt)/65)*guard*(powered?1.25:1),lift:a.lift*guard};}
-export function winner(a:{lives:number;damage:number},b:{lives:number;damage:number}){return a.lives!==b.lives?Math.sign(a.lives-b.lives):Math.sign(b.damage-a.damage);}
+export type Attack = 'jab' | 'heavy';
+export type Action = Attack | 'dodge' | 'parry' | 'hurt' | 'ko';
+export const roster = ['bronko', 'pico', 'rusty', 'bur', 'rexx', 'krakx', 'wartis', 'burgor', 'lornton'] as const;
+export type FighterId = typeof roster[number];
+export const STEP = 1 / 60;
+export const RADIUS = 8.5;
+export const MAX_HP = 100;
+export const BODY_HEIGHT = .94;
+
+export const profiles: Record<FighterId, { label: string; speed: number; reach: number; rhythm: number; force: number }> = {
+  bronko: { label: 'Martillazo', speed: 5.2, reach: 1.02, rhythm: 1.08, force: 1.10 },
+  pico: { label: 'Patada veloz', speed: 6.6, reach: 1.02, rhythm: .88, force: .89 },
+  rusty: { label: 'Directo largo', speed: 5.7, reach: 1.15, rhythm: 1.05, force: .94 },
+  bur: { label: 'Barrido corto', speed: 5.6, reach: .95, rhythm: .91, force: 1.02 },
+  rexx: { label: 'Gancho', speed: 6, reach: 1.03, rhythm: 1, force: 1 },
+  krakx: { label: 'Codazo', speed: 5.8, reach: .90, rhythm: .94, force: 1.13 },
+  wartis: { label: 'Patada zurda', speed: 6.3, reach: 1.05, rhythm: .94, force: .92 },
+  burgor: { label: 'Doble impacto', speed: 5, reach: 1.04, rhythm: 1.13, force: 1.18 },
+  lornton: { label: 'Barrido amplio', speed: 5.9, reach: 1.14, rhythm: 1.10, force: .98 },
+};
+
+const attacks = {
+  jab: { frames: 23, active: 9, damage: 11, reach: 2.15, arc: .38, force: 3.2, lift: .5 },
+  heavy: { frames: 46, active: 20, damage: 24, reach: 2.55, arc: .24, force: 7.8, lift: 3.3 },
+};
+
+export function attackSpec(kind: Attack, id: FighterId) {
+  const move = attacks[kind];
+  const profile = profiles[id];
+  const frames = Math.round(move.frames * profile.rhythm);
+  const active = Math.round(move.active * profile.rhythm);
+  return { ...move, frames, active, end: active + 4, reach: move.reach * profile.reach, force: move.force * profile.force };
+}
+
+export function inArc(dx: number, dz: number, facing: number, cosine: number) {
+  return dx * Math.sin(facing) + dz * Math.cos(facing) >= Math.hypot(dx, dz) * cosine;
+}
+
+export function hitOutcome(kind: Attack, frontal: boolean, defense: 'none' | 'block' | 'parry', stamina: number): 'hit' | 'block' | 'parry' | 'break' {
+  if (!frontal) return 'hit';
+  if (defense === 'parry') return 'parry';
+  if (defense === 'block') return stamina >= (kind === 'heavy' ? 34 : 18) ? 'block' : 'break';
+  return 'hit';
+}
+
+export function survivalResult(alive: readonly boolean[]) {
+  const survivors = alive.flatMap((isAlive, index) => isAlive ? [index] : []);
+  if (survivors.length > 1) return undefined;
+  return survivors[0] ?? null;
+}

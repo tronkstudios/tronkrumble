@@ -1,15 +1,105 @@
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
-export const roster=['bronko','pico','rusty','bur','rexx','krakx','wartis','burgor','lornton'] as const;
-const fbx=new Set<string>(['bronko','pico','rusty','bur']);
-export async function loadFighter(name:string,parent:THREE.Group){
- const base=`${import.meta.env.BASE_URL}models/`; let model:THREE.Object3D;let clips:THREE.AnimationClip[];
- if(fbx.has(name)){
- const texturePaths=["/public/models/pico/textures/tripo_node_5aa9b70c-1d65-44de-98ba-90363077f549_BaseColor.jpg", "/public/models/pico/textures/tripo_node_5aa9b70c-1d65-44de-98ba-90363077f549_Normal_Bake.jpg", "/public/models/pico/textures/pico_metallic.jpg", "/public/models/pico/textures/pico_roughness.jpg", "/public/models/rusty/textures/tripo_node_7d72dab3-9ac8-42b4-8efb-7f9f8002697a_Normal_Bake.jpg", "/public/models/rusty/textures/rusty_metallic.jpg", "/public/models/rusty/textures/rusty_roughness.jpg", "/public/models/rusty/textures/tripo_node_7d72dab3-9ac8-42b4-8efb-7f9f8002697a_BaseColor.jpg", "/public/models/bronko/textures/bronko_roughness.jpg", "/public/models/bronko/textures/tripo_image_a637d81f-8958-40eb-a57b-370922417fa8_0_0.jpg", "/public/models/bronko/textures/bronko_metallic.jpg", "/public/models/bronko/textures/tripo_node_20b06dc4-7161-4934-baf0-0ad5d940e2e6_Normal_Bake.jpg", "/public/models/bur/textures/bur_roughness.jpg", "/public/models/bur/textures/tripo_node_e44d349a-ba65-43f0-896a-3568ea90b84a_BaseColor.jpg", "/public/models/bur/textures/bur_metallic.jpg", "/public/models/bur/textures/tripo_node_e44d349a-ba65-43f0-896a-3568ea90b84a_Normal_Bake.jpg"].filter(p=>p.includes(`/models/${name}/`));
- const manager=new THREE.LoadingManager();manager.setURLModifier(url=>{const filename=url.replace(/\\/g,'/').split('/').pop()?.toLowerCase();const found=texturePaths.find(p=>p.split('/').pop()?.toLowerCase()===filename);return found?base+found.split('/public/models/')[1]:url;});
- const obj=await new FBXLoader(manager).loadAsync(`${base}${name}/model.fbx`);model=obj;clips=obj.animations;
- }else{const gltf=await new GLTFLoader().loadAsync(`${base}${name}.glb`);model=gltf.scene;clips=gltf.animations;}
- const pivot=new THREE.Group();pivot.add(model);const bounds=new THREE.Box3().setFromObject(pivot);const size=bounds.getSize(new THREE.Vector3());if(!Number.isFinite(size.y)||size.y<=0)throw new Error('Empty model');pivot.scale.setScalar(2/size.y);pivot.updateMatrixWorld(true);bounds.setFromObject(pivot);const center=bounds.getCenter(new THREE.Vector3());pivot.position.set(-center.x,-bounds.min.y,-center.z);model.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true;}});parent.add(pivot);return {model:pivot,mixer:new THREE.AnimationMixer(model),clips,pose:makePose(model)};
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { BODY_HEIGHT, STEP, type FighterId } from './rules';
+import type { Fighter } from './match';
+
+const loader = new GLTFLoader();
+const base = import.meta.env.BASE_URL + 'models/animated/';
+const cache = new Map<FighterId, ReturnType<GLTFLoader['loadAsync']>>();
+let orientations: Promise<Record<FighterId, number>> | undefined;
+
+export async function loadFighter(id: FighterId) {
+  if (!cache.has(id)) {
+    cache.set(id, loader.loadAsync(base + id + '.glb').catch(error => {
+      cache.delete(id);
+      throw error;
+    }));
+  }
+  orientations ??= fetch(base + 'orientation.json').then(response => {
+    if (!response.ok) throw new Error('Orientación de modelos no disponible');
+    return response.json();
+  }).catch(error => {
+    orientations = undefined;
+    throw error;
+  });
+  const [gltf, angles] = await Promise.all([cache.get(id)!, orientations]);
+  const model = clone(gltf.scene);
+  const pivot = new T.Group();
+  const root = new T.Group();
+  root.add(pivot);
+  pivot.add(model);
+  model.rotation.y = -angles[id];
+  model.updateWorldMatrix(true, true);
+  const bounds = new T.Box3().setFromObject(model, true);
+  const height = bounds.max.y - bounds.min.y;
+  if (!Number.isFinite(height) || height <= 0) throw new Error('Modelo sin volumen: ' + id);
+  const scale = 2.15 / height;
+  const center = bounds.getCenter(new T.Vector3());
+  pivot.scale.setScalar(scale);
+  pivot.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+
+  let bones = 0;
+  let skinned = 0;
+  model.traverse(object => {
+    if (object instanceof T.Bone) bones++;
+    if (object instanceof T.SkinnedMesh) {
+      object.castShadow = true;
+      object.frustumCulled = false;
+      skinned++;
+    }
+  });
+  if (!skinned) throw new Error('Modelo sin skin: ' + id);
+  const mixer = new T.AnimationMixer(model);
+  const clips = new Map(gltf.animations.map(clip => [clip.name, clip]));
+  const skeleton = new T.SkeletonHelper(model);
+  skeleton.visible = false;
+  skeleton.renderOrder = 20;
+  const skeletonMaterial = skeleton.material as T.LineBasicMaterial;
+  skeletonMaterial.depthTest = false;
+  skeletonMaterial.transparent = true;
+  skeletonMaterial.opacity = .8;
+  let action: T.AnimationAction | undefined;
+  let signature = '';
+  let previousOffset = -1;
+
+  function animate(name: string, dt: number, duration?: number, offset = 0, key = name) {
+    const clip = clips.get(name);
+    if (!clip) throw new Error('Clip ausente: ' + id + '/' + name);
+    if (signature !== key || offset < previousOffset) {
+      const next = mixer.clipAction(clip);
+      if (action !== next) action?.fadeOut(.085);
+      next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1);
+      next.setLoop(duration === undefined ? T.LoopRepeat : T.LoopOnce, duration === undefined ? Infinity : 1);
+      next.clampWhenFinished = true;
+      if (action && action !== next) next.fadeIn(.085);
+      next.play();
+      action = next;
+      signature = key;
+    }
+    if (duration !== undefined && action) {
+      action.time = Math.min(clip.duration, offset / duration * clip.duration);
+      action.paused = true;
+    }
+    previousOffset = offset;
+    mixer.update(dt);
+  }
+
+  return {
+    root, skeleton, bones, skinned, clips: [...clips.keys()],
+    preview(dt: number, name = 'idle') { animate(name, dt); },
+    update(f: Fighter, tick: number, dt: number) {
+      const p = f.body.translation();
+      root.position.set(p.x, p.y - BODY_HEIGHT, p.z);
+      root.rotation.y += Math.atan2(Math.sin(f.angle - root.rotation.y), Math.cos(f.angle - root.rotation.y)) * (1 - Math.exp(-dt * 22));
+      const v = f.body.linvel();
+      if (f.move) {
+        const { kind, since, ends } = f.move;
+        const offset = (tick - since) * STEP;
+        animate(kind, dt, (ends - since) * STEP, offset, kind + since);
+      } else animate(f.guard ? 'block' : !f.grounded ? 'jump' : Math.hypot(v.x, v.z) > .7 ? 'run' : 'idle', dt);
+    },
+  };
 }
-function makePose(model:THREE.Object3D){const bones=new Map<string,{bone:THREE.Bone,rest:THREE.Quaternion}>();model.traverse(o=>{if(o instanceof THREE.Bone)bones.set(o.name.toLowerCase().replace(/[^a-z0-9]/g,''),{bone:o,rest:o.quaternion.clone()})});const aliases:Record<string,string[]>={la:['leftarm','lupperarm'],ra:['rightarm','rupperarm'],lf:['leftforearm','lforearm'],rf:['rightforearm','rforearm'],ll:['leftupleg','lthigh'],rl:['rightupleg','rthigh'],lk:['leftleg','lcalf'],rk:['rightleg','rcalf'],sp:['spine2','spine1','spine'],head:['head']};const selected=new Map<string,{bone:THREE.Bone,rest:THREE.Quaternion}>();for(const [k,ns] of Object.entries(aliases)){const found=[...bones].find(([n])=>ns.some(a=>n.endsWith(a)));if(found)selected.set(k,found[1]);}return (dt:number,t:number,moving:number,attack:number,guard:boolean,kind:string,air:boolean)=>{const s=Math.sin(t*9)*Math.min(1,moving), a=Math.sin(Math.PI*Math.min(1,attack/.25));const offsets:Record<string,number[]>={la:[-s*.5,0,-.35],ra:[s*.5,0,.35],lf:[-.25,0,0],rf:[-.25,0,0],ll:[s*.65,0,0],rl:[-s*.65,0,0],lk:[Math.max(0,-s)*.55,0,0],rk:[Math.max(0,s)*.55,0,0],sp:[0,s*.08,0],head:[Math.sin(t*2)*.025,0,0]};if(air){offsets.ll=[-.5,0,0];offsets.rl=[.3,0,0];}if(guard){offsets.la=[-1,0,-.25];offsets.ra=[-1,0,.25];offsets.lf=[-1,0,0];offsets.rf=[-1,0,0];}if(attack>0){if(kind==='pico'){offsets.rl=[-1.6*a,0,.35*a];offsets.rk=[.7*a,0,0];}else{offsets.ra=[-1.4*a,kind==='rexx'?.8*a:0,.35];offsets.rf=[-.7*a,0,0];offsets.sp=[0,.45*a,0];}}for(const [k,b] of selected){const [x,y,z]=offsets[k];const q=b.rest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));b.bone.quaternion.slerp(q,1-Math.exp(-dt*20));}};}
+
+export type FighterModel = Awaited<ReturnType<typeof loadFighter>>;

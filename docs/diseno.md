@@ -1,4 +1,7 @@
 # Tronk Rumble — diseño inicial
+
+> Registro histórico de la versión 0.3. Consulta el [documento maestro](maestro.md) para el alcance y las reglas actuales.
+
 Arena brawler 3D, tres vidas, tres minutos, daño acumulado y expulsiones. Empate por vidas y daño. Hito: Bronko contra bot Grom, física, arena, revancha. V1 académica: sala 2–4 jugadores, autoridad del anfitrión, interpolación, reconexión, ranking, audio, controles y documentación. Fuera del hito: tienda, matchmaking competitivo, Steam, ocho personajes definitivos.
 ## Combate
 J rápido, K fuerte, Q guardia, E especial, F lanzamiento que atraviesa guardia, C golpe descendente, L esquiva, R Tronk Mode, Shift sprint, Space doble salto. Las acciones actuales son prototipos; ataques y agarres necesitan ventanas de animación y balance.

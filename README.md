@@ -1,21 +1,45 @@
-# TRONK RUMBLE v0.3 — integración de luchadores
-Proyecto académico: TypeScript, Vite, Three.js y Rapier. Supabase es una dependencia prevista; todavía no está conectado.
+# TRONK RUMBLE
 
-## Windows
-Instala Node.js 22 LTS si no lo tienes. Descomprime el ZIP, abre la carpeta del proyecto en terminal y ejecuta:
+Corte jugable de Supervivencia en **La Turbina**, con los nueve luchadores originales. Permite jugar contra la IA o contra otra persona con el mismo teclado. La ronda termina cuando queda un solo luchador en pie.
 
-```
-npm install
+## Ejecutar
+
+Requiere Node.js 22 o superior y un navegador con WebGL 2.
+
+```sh
+npm ci
 npm run dev
 ```
-Abre la dirección que indique Vite (habitualmente http://localhost:5173). No abras index.html directamente.
 
-Selecciona jugador y rival, y pulsa ¡A LUCHAR! Si un modelo no carga, copia el error de F12 > Consola.
+Abre la dirección que indica Vite. También puedes usar `iniciar-windows.bat`. Elige luchador, rival y modo, y pulsa **¡A luchar!**.
 
-WASD mover, espacio doble salto, J ligero, K pesado, Q bloqueo, L esquiva, E especial, F agarre, C ataque descendente, R potenciación, Shift sprint.
+| Acción | J1 | J2 local |
+| --- | --- | --- |
+| Mover | WASD | Flechas |
+| Saltar | Espacio | Enter |
+| Ataque básico | J | Coma |
+| Ataque fuerte | K | Punto |
+| Esquivar | L | Barra |
+| Bloquear | Q (mantener) | Shift derecho (mantener) |
+| Parry | E | M |
 
-## Qué contiene
-Cinco GLB originales y cuatro FBX originales con sus texturas, selección de nueve nombres originales de archivo, carga directa por GLTFLoader/FBXLoader y normalización de altura. Animación procedural experimental sobre huesos conocidos, efectos de partículas y sonidos sintetizados Web Audio. Tres arenas geométricas heredadas del prototipo. Las reglas de combate siguen siendo mayoritariamente comunes; primeras diferencias de velocidad, alcance y recuperación.
+Golpear por detrás atraviesa la guardia. Bloquear consume resistencia, y si queda poca una guardia puede romperse. El parry exige anticipar el impacto. Los golpes fuertes empujan más cerca del borde y cuanto menos PV le quedan al rival.
 
-## Validación y límites
-No se pudo instalar npm por fallo DNS EAI_AGAIN de registry.npmjs.org. No se verificó la compilación, ejecución ni deformación de los rigs. Blender no está instalado; no se convirtieron los FBX. Animaciones, texturas FBX, orientación y colisiones requieren prueba visual. No hay animaciones profesionales, mapas finales ni multijugador. Los nombres BUR, BURGOR, LORNTON y WARTIS se conservan sin asumir qué diseño representan.
+## Validación
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+Para las pruebas de navegador y las capturas, instala Chromium con `npx playwright install chromium` o configura `CHROMIUM_PATH` con un ejecutable del sistema. Con el servidor en marcha:
+
+```sh
+BASE_URL=http://localhost:4173 npm run test:browser
+BASE_URL=http://localhost:4173 npm run capture
+```
+
+En PowerShell, usa `$env:BASE_URL = "http://localhost:4173"` antes de los comandos npm. Abre `/?inspect` para superponer los esqueletos y previsualizar los clips. `npm run bake` regenera los GLB animados mediante Blender 4.3.2.
+
+Consulta [el documento maestro](docs/maestro.md) para el inventario de assets, las decisiones de combate, el estado del juego y los hitos de lanzamiento.

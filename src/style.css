@@ -1,0 +1,74 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #fffae7;
+  background: #17262a;
+  --panel: #13262bee;
+  --accent: #ffce75;
+  --mint: #88ded4;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+#game { position: relative; min-height: 100dvh; isolation: isolate; overflow: hidden; }
+#view { position: fixed; inset: 0; z-index: -1; }
+#view canvas { display: block; width: 100%; height: 100%; }
+.game-top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 1.1rem clamp(.8rem, 3vw, 2rem); }
+.studio { padding: .35rem .5rem; border-radius: .2rem; background: #e8eee0cc; font-size: .79rem; font-weight: 1000; letter-spacing: .18em; color: #182b29; text-shadow: 0 1px #e9f4d84d; }
+.studio span { font-weight: 650; }
+#menu, #finish {
+  position: relative;
+  margin: clamp(4.5rem, 12vh, 7rem) auto 2rem clamp(1rem, 5vw, 5rem);
+  width: min(28rem, calc(100% - 2rem));
+  padding: clamp(1.15rem, 3.3vw, 2.5rem);
+  background: var(--panel);
+  border: 1px solid #90c1b270;
+  border-top: 3px solid var(--mint);
+  box-shadow: .6rem .65rem #10232576;
+}
+.arena-name { color: var(--mint); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; font-size: .73rem; margin: 0 0 .9rem; }
+h1, h2 { font-family: Impact, 'Arial Black', system-ui, sans-serif; font-weight: 1000; font-style: italic; line-height: .87; letter-spacing: -.055em; margin: 0; }
+h1 { font-size: clamp(3rem, 7.5vw, 5.2rem); }
+h1 strong { display: block; color: var(--accent); text-shadow: .04em .065em #9c4c33; }
+h2 { font-size: clamp(2.5rem, 6vw, 4rem); color: var(--accent); overflow-wrap: anywhere; }
+.description { font-size: .94rem; line-height: 1.48; margin: 1.25rem 0; color: #e8e9d8; }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+label { font-size: .79rem; font-weight: 700; }
+select { width: 100%; margin-top: .3rem; padding: .55rem; background: #223b40; color: #fffbe8; border: 1px solid #7fa69c80; border-radius: .2rem; font: inherit; }
+.mode { display: block; margin-top: .65rem; }
+.styles, #status { font-size: .78rem; min-height: 1em; margin: .55rem 0 .8rem; color: #c4ddcb; }
+button { padding: .69rem 1rem; border: 1px solid transparent; border-radius: .22rem; background: var(--accent); color: #17252a; font: inherit; font-weight: 850; cursor: pointer; }
+button:disabled { opacity: .60; cursor: wait; }
+button:hover:not(:disabled) { filter: brightness(1.12); }
+#start { width: 100%; font-size: 1.11rem; }
+.outline { background: #162a2fe8; color: #fffae7; border-color: #9ebbb773; font-size: .8rem; }
+:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+details { border-top: 1px solid #91ab9a50; padding-top: .6rem; font-size: .79rem; }
+summary { cursor: pointer; }
+details p { line-height: 1.5; margin: .45rem 0; }
+#inspection select { width: auto; }
+#inspection { display: flex; gap: .75rem; align-items: center; margin-top: .65rem; }
+#finish { margin: min(24vh, 11rem) auto 0; text-align: center; }
+#finish .outline { margin-top: .45rem; }
+#hud { position: absolute; top: 3.8rem; left: 3vw; right: 3vw; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 1rem; }
+.combatant { padding: .58rem .8rem; background: #142a2ee8; border-top: 3px solid var(--mint); }
+.combatant.b { border-color: #ff9a6e; }
+.combatant div { display: flex; justify-content: space-between; gap: .25rem; align-items: center; font-size: .9rem; }
+meter { display: block; width: 100%; height: 1rem; }
+meter::-webkit-meter-bar { background: #263d43; border: 0; }
+meter::-webkit-meter-optimum-value { background: var(--mint); }
+.b meter::-webkit-meter-optimum-value { background: #ff9a6e; }
+meter[id^="stamina"] { height: .50rem; opacity: .84; }
+meter[id^="stamina"]::-webkit-meter-optimum-value { background: #f4d590; }
+.round { text-align: center; font-weight: 900; font-size: .72rem; color: #1c3030; letter-spacing: .1em; }
+#clock { display: block; font-size: 1.22rem; letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+#help { position: absolute; inset: auto .5rem .3rem; margin: .5rem auto; width: fit-content; max-width: 95vw; text-align: center; background: #162a2ee8; padding: .4rem .8rem; font-size: .74rem; }
+#callout { position: absolute; top: 26%; width: 100%; text-align: center; pointer-events: none; font-weight: 1000; font-style: italic; font-size: clamp(1.5rem, 5vw, 3rem); color: var(--accent); text-shadow: .065em .07em #27373a, -.03em 0 #27373a; }
+@media (max-width: 690px) {
+  #menu { margin: 4rem auto 1rem; background: #13262bf0; }
+  #hud { gap: .45rem; left: .45rem; right: .45rem; }
+  .combatant { padding: .4rem; }
+  .combatant div { font-size: .67rem; flex-wrap: wrap; }
+  .round { font-size: .60rem; }
+  #clock { font-size: 1rem; }
+}
