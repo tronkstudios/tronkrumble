@@ -197,7 +197,7 @@ export function createArena(scene: T.Scene) {
     }
   }
 
-  return (dt: number) => {
+  return { root: group, update: (dt: number) => {
     turbines.forEach((fan, index) => { fan.rotation.z += dt * (.55 + .22 * index); });
-  };
+  } };
 }

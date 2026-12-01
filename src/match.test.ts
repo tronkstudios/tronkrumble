@@ -82,25 +82,46 @@ test('survival ends from zero life or falling and allows a simultaneous trade', 
   }
 });
 
-test('eight fighters spawn at distinct positions and bots finish both public modes', () => {
-  for (const mode of ['survival', 'score'] as const) {
-    const ids = roster.slice(0, PARTY_SIZE);
-    const match = new Match(ids, mode);
-    try {
-      assert.equal(match.fighters.length, PARTY_SIZE);
-      assert.equal(new Set(match.fighters.map(f => JSON.stringify(f.body.translation()))).size, PARTY_SIZE);
-      let eliminated = false;
-      for (let i = 0; i <= ROUND_LIMIT * 2 && match.result === undefined; i++) {
-        match.step([neutral]);
-        eliminated ||= match.events.some(event => event.kind === 'ko' || event.kind === 'fall');
-        match.events.length = 0;
-      }
-      assert.ok(eliminated, mode);
-      assert.notEqual(match.result, undefined, mode);
-      if (mode === 'survival') assert.ok(match.fighters.filter(f => !f.eliminated).length <= 1);
-      else assert.ok(match.result === null || match.fighters[match.result!].score > 0);
-    } finally { match.world.free(); }
-  }
+for (const arena of ['turbine', 'dock'] as const) {
+  test(`eight fighters finish both public modes on ${arena}`, () => {
+    for (const mode of ['survival', 'score'] as const) {
+      const match = new Match(roster.slice(0, PARTY_SIZE), mode, arena);
+      try {
+        assert.equal(match.fighters.length, PARTY_SIZE);
+        assert.equal(new Set(match.fighters.map(f => JSON.stringify(f.body.translation()))).size, PARTY_SIZE);
+        for (let i = 0; i < 10; i++) match.step(match.fighters.map(() => neutral));
+        assert.ok(match.fighters.every(f => f.grounded), 'all spawn points support a fighter');
+        let eliminated = false;
+        for (let i = 0; i <= ROUND_LIMIT * 2 && match.result === undefined; i++) {
+          match.step([neutral]);
+          eliminated ||= match.events.some(event => event.kind === 'ko' || event.kind === 'fall');
+          match.events.length = 0;
+        }
+        assert.ok(eliminated, mode);
+        assert.notEqual(match.result, undefined, mode);
+        if (mode === 'survival') assert.ok(match.fighters.filter(f => !f.eliminated).length <= 1);
+        else assert.ok(match.result === null || match.fighters[match.result!].score > 0);
+      } finally { match.world.free(); }
+    }
+  });
+}
+
+test('the dock joins both wings while uncovered space beside the bridge eliminates fighters', () => {
+  const match = new Match(['bronko', 'pico'], 'survival', 'dock');
+  try {
+    const [walker, falling] = match.fighters;
+    walker.body.setTranslation({ x: 2.8, y: BODY_HEIGHT + .03, z: 1.15 }, true);
+    for (let i = 0; i < 35; i++) {
+      match.step([{ ...neutral, x: 1 }, neutral]);
+      assert.ok(walker.body.translation().y > .89, 'walk across the seam without falling');
+    }
+    assert.ok(walker.body.translation().x > 4);
+    falling.body.setTranslation({ x: .3, y: BODY_HEIGHT + .03, z: 3.8 }, true);
+    falling.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    for (let i = 0; i < 70 && match.result === undefined; i++) match.step([neutral, neutral]);
+    assert.equal(falling.eliminated, 'fall');
+    assert.equal(match.result, 0);
+  } finally { match.world.free(); }
 });
 
 test('Refriega awards a point to the last attacker and respawns the eliminated fighter', () => {

@@ -44,9 +44,12 @@ try {
       await ready();
       await page.locator('input[value="score"]').check();
     }
+    await page.locator('#arena-select').selectOption('dock');
+    assert.equal(await page.locator('#arena-name').textContent(), 'Dársena de Ámbar');
     await page.locator('#start').click();
     await page.waitForFunction(expected => window.rumbleInspect()?.mode === expected &&
-      window.rumbleInspect().fighters?.length === 8, mode);
+      window.rumbleInspect().fighters?.length === 8 && window.rumbleInspect().arena === 'dock', mode);
+    assert.equal(await page.locator('#round-arena').textContent(), 'Dársena de Ámbar');
     assert.equal(await page.locator('.hud-card').count(), 8);
     assert.equal(await page.locator('.hud-card[data-local=true]').count(), 1);
     const ids = await page.evaluate(() => window.rumbleInspect().fighters);
@@ -60,5 +63,5 @@ try {
     if (output) await page.screenshot({path: output + '/' + mode + '.png'});
   }
   assert.deepEqual(errors, []);
-  console.log('Nueve retratos, selección de luchador, sala online y 8 participantes en cada modo contra la IA.');
+  console.log('Nueve retratos, selección de luchador, sala online y 8 participantes en cada modo en Dársena de Ámbar.');
 } finally { await browser.close(); }

@@ -1,5 +1,26 @@
 # TRONK RUMBLE · Documento maestro
 
+## En desarrollo · Dársena de Ámbar
+
+Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. Las fuentes de luz y grúas enmarcan la superficie jugable.
+
+El selector muestra el mapa en 3D antes de la partida. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
+
+### Flujo de arte para los mapas
+
+1. Ajusta la planta jugable con pruebas de Rapier. Para la Dársena, abre el [plano editable de Blender](../art/arenas/darsena-ambar.blend) con las plataformas, las ocho salidas y los volúmenes de referencia.
+2. Genera en Tripo piezas aisladas para ambientar el mapa. La primera tanda de la Dársena puede ser una grúa de madera y hierro, un farol de latón y un módulo de almacén. Mantén una paleta y una escala coherentes antes de generar variantes.
+3. En Blender, revisa escala, pivotes, UV y materiales y exporta cada pieza como GLB. Integra los GLB en Three.js y conserva las dimensiones del suelo en `src/arenas.ts`. Un elemento que pueda obstaculizar al jugador necesita su propio colisionador sencillo y una prueba.
+4. Comprueba la lectura del borde, la visibilidad de los ocho luchadores y el rendimiento desde la cámara real. Revisa los derechos de distribución de las piezas antes de incluirlas en Steam.
+
+Para regenerar el plano con las dimensiones del juego, ejecuta desde la raíz:
+
+```sh
+npx tsx scripts/dock-layout.ts > dock-layout.json
+blender -b -P scripts/dock-blockout.py -- dock-layout.json art/arenas/darsena-ambar.blend
+```
+
+
 ## Corte 0.6 · Plantel, modos y salas de ocho
 
 El menú muestra retratos de los nueve luchadores, renderizados en Three.js a partir de las mismas mallas y poses del juego. En cada partida aparecen ocho participantes. Supervivencia elimina permanentemente durante la ronda y Refriega permite reaparecer, con victoria a cinco eliminaciones o por puntuación al terminar 150 segundos. Las caídas recientes tras un golpe cuentan para quien lo provocó. La pantalla de combate muestra las ocho vidas y las bajas o puntuaciones.
@@ -72,5 +93,5 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 - Conexión al proyecto Supabase alojado, prueba de Steam con cuentas reales, perfiles visibles, progresión y desbloqueos validados por un servidor de partida.
 - Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
 - Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
-- Cuatro arenas adicionales por cada modo vigente. La Turbina es la primera arena compartida de Supervivencia y Refriega. Los tres escenarios provisionales quedan documentados como prototipos históricos.
+- Tres arenas más por cada modo vigente y selección de mapas sincronizada en las salas online. La Turbina y Dársena de Ámbar comparten ambos modos contra la IA. Los tres escenarios provisionales quedan documentados como prototipos históricos.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.

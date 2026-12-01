@@ -8,3 +8,5 @@ captures/
 
 supabase/.temp/
 supabase/.branches/
+
+*.blend1

@@ -1,6 +1,8 @@
 import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createArena } from './arena';
+import { arenas, type ArenaId } from './arenas';
+import { createDock } from './dock';
 import { sound, toggleMute, unlock } from './audio';
 import { createEffects } from './effects';
 import { setupLobby } from './lobby';
@@ -16,6 +18,7 @@ const menu = element('menu'), hud = element('hud'), finish = element('finish'), 
 const status = element('status'), startButton = element<HTMLButtonElement>('start');
 const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
 const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
+const arenaSelect = element<HTMLSelectElement>('arena-select');
 const inspection = new URLSearchParams(location.search).has('inspect');
 const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
 const mute = element<HTMLButtonElement>('mute'), again = element<HTMLButtonElement>('again');
@@ -45,7 +48,24 @@ async function boot() {
   bounce.position.set(6, 4, -8);
   scene.add(sky, sun, bounce);
 
-  const updateArena = createArena(scene);
+  let scenery = createArena(scene);
+  let displayedArena: ArenaId = 'turbine';
+  function showArena(id: ArenaId) {
+    if (displayedArena === id) return;
+    scenery.root.removeFromParent();
+    const materials = new Set<T.Material>();
+    scenery.root.traverse(object => {
+      if (!(object instanceof T.Mesh) && !(object instanceof T.Points)) return;
+      object.geometry.dispose();
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
+    });
+    for (const material of materials) {
+      if (material instanceof T.MeshStandardMaterial) material.map?.dispose();
+      material.dispose();
+    }
+    scenery = id === 'dock' ? createDock(scene) : createArena(scene);
+    displayedArena = id;
+  }
   const effects = createEffects(scene, reducedMotion);
   const tracked = new T.Vector3(), target = new T.Vector3(), desired = new T.Vector3(), glove = new T.Vector3();
   const rings = Array.from({ length: PARTY_SIZE }, () => {
@@ -65,6 +85,7 @@ async function boot() {
   let seat = 0;
   let chosen: FighterId = 'bronko';
   let mode: ModeId = 'survival';
+  let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
   let accumulator = 0, publishedFinish = false;
@@ -95,6 +116,18 @@ async function boot() {
   document.querySelectorAll<HTMLInputElement>('#modes input').forEach(button => {
     button.onchange = () => { if (button.checked) mode = button.value as ModeId; };
   });
+  for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
+  function updateArenaChoice() {
+    const info = arenas[selectedArena];
+    element('arena-name').textContent = info.name;
+    element('arena-description').textContent = info.description;
+    showArena(selectedArena);
+  }
+  arenaSelect.onchange = () => {
+    selectedArena = arenaSelect.value as ArenaId;
+    updateArenaChoice();
+  };
+  updateArenaChoice();
   element('inspection').hidden = !inspection;
   for (const name of ['idle', 'run', 'jump', 'land', 'block', 'parry', 'dodge', 'hurt', 'ko', 'jab', 'heavy']) {
     clip.add(new Option(name, name));
@@ -118,6 +151,7 @@ async function boot() {
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
     onlineButton.disabled = disabled;
+    arenaSelect.disabled = disabled;
     startButton.disabled = disabled || !previewReady;
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
@@ -173,7 +207,7 @@ async function boot() {
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
   const lobby = setupLobby(() => ({ fighter: chosen, mode }), async state => {
     if (state.players.length !== PARTY_SIZE) throw Error('Se necesitan 8 luchadores.');
-    await launch(state.players.map(entry => entry.fighter), state.mode, state);
+    await launch(state.players.map(entry => entry.fighter), state.mode, 'turbine', state);
   });
   onlineButton.onclick = lobby.open;
 
@@ -183,7 +217,7 @@ async function boot() {
     network = undefined;
     roomCode = undefined;
   }
-  async function launch(ids: FighterId[], gameMode: ModeId, online?: Lobby) {
+  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby) {
     if (launching) return;
     launching = true;
     blockSelection(true);
@@ -200,7 +234,8 @@ async function boot() {
       network = connection;
       roomCode = online?.code;
       seat = online?.you ?? 0;
-      match = new Match(ids, gameMode);
+      match = new Match(ids, gameMode, arena);
+      showArena(arena);
       showModels(loaded);
       previousPositions = match.fighters.map(f => f.body.translation());
       clearInput();
@@ -231,7 +266,7 @@ async function boot() {
     if (!previewReady || launching) return;
     void unlock();
     const gameMode = again ? match?.mode ?? mode : mode;
-    void launch(lineup(chosen), gameMode).catch(error => {
+    void launch(lineup(chosen), gameMode, again ? match?.arena ?? selectedArena : selectedArena).catch(error => {
       console.error(error);
       status.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
     });
@@ -243,6 +278,7 @@ async function boot() {
     match = undefined;
     finish.hidden = hud.hidden = help.hidden = true;
     menu.hidden = arenaCard.hidden = false;
+    updateArenaChoice();
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
     callout.textContent = '';
@@ -277,6 +313,7 @@ async function boot() {
     });
     element('hud-roster').replaceChildren(...players.map(p => p.card));
     element('round-mode').textContent = modes[match!.mode].name;
+    element('round-arena').textContent = arenas[match!.arena].name;
   }
   function updateHud() {
     if (!match) return;
@@ -391,10 +428,11 @@ async function boot() {
       center.divideScalar(Math.max(1, points.length));
       const spread = Math.max(0, ...points.map(p => Math.hypot(p.x - center.x, p.z - center.z)));
       const own = match.fighters[seat].body.translation();
-      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), .19);
+      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), match.arena === 'dock' ? .06 : .19);
       center.y = .76;
       const pull = Math.min(7.5, spread * .94) + Math.max(0, 1.4 - camera.aspect) * 5;
-      desired.set(center.x * .64, 8.5 + pull * .72, center.z + 12.2 + pull);
+      const dockClearance = match.arena === 'dock' ? .9 : 0;
+      desired.set(center.x * .64, 8.5 + pull * .72 + dockClearance * .52, center.z + 12.2 + pull + dockClearance);
       models.forEach((model, index) => {
         const f = match!.fighters[index], p = f.body.translation();
         const ratio = network && !network.host ? (performance.now() - network.lastFrameTime) / 84 : accumulator / STEP;
@@ -441,7 +479,7 @@ async function boot() {
       camera.rotateZ(Math.sin(performance.now() * .072) * shake * .07);
       shake = Math.max(0, shake - dt);
     }
-    updateArena(reducedMotion ? 0 : dt);
+    scenery.update(reducedMotion ? 0 : dt);
     effects.update(dt);
     renderer.render(scene, camera);
   }
@@ -487,7 +525,7 @@ async function boot() {
     ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), fighters: match?.fighters.map(f => f.id),
-    mode: match?.mode, alive: match?.fighters.filter(f => !f.eliminated).length,
+    mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
   }) });
 }
 

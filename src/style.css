@@ -252,3 +252,9 @@ h1 img { width: min(100%, 290px); }
 @media (prefers-reduced-motion: reduce) { .fighter-card img { transition: none; } }
 
 #title img { max-height: clamp(105px,19vh,166px); object-fit: contain; object-position: left center; }
+
+.arena-picker { display: block; margin-top: .6rem; }
+.arena-picker select { margin-top: .21rem; min-height: 34px; padding-inline: .5rem; }
+#arena-description { display: block; color: var(--muted); margin-top: .22rem; font-weight: 500; }
+#round-arena { margin: -.34rem 0 .50rem; text-align: center; color: #ffe3c3; font-size: .71rem; text-shadow: 0 2px 6px #150705; }
+.lobby-arena { color: var(--gold); margin: .55rem 0 0; font-size: .82rem; }

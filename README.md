@@ -1,11 +1,11 @@
 # TRONK RUMBLE
 
-Versión 0.6 de **TRONK RUMBLE**. Elige entre nueve luchadores y disputa partidas de ocho plazas en **La Turbina**.
+Versión 0.6 de **TRONK RUMBLE**. Elige entre nueve luchadores y disputa partidas de ocho plazas. Contra la IA puedes elegir **La Turbina** o **Dársena de Ámbar** en el menú.
 
 - **Supervivencia** · Gana el último luchador en pie.
 - **Refriega** · Reaparece tras caer. Gana quien consiga cinco eliminaciones o lidere al terminar los 150 segundos. Si los mejores puntúan igual, hay empate.
 
-**Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. El anfitrión elige el modo, comparte el código y comienza con ocho jugadores conectados. La conexión online requiere un proyecto Supabase configurado.
+**Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. El anfitrión elige el modo, comparte el código y comienza en La Turbina con ocho jugadores conectados. La conexión online requiere un proyecto Supabase configurado.
 
 ## Ejecutar
 
