@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, STEP, survivalResult, type Action, type Attack, type FighterId } from './rules';
+import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, STEP, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
-type Point = { x: number; y: number; z: number };
+export type Point = { x: number; y: number; z: number };
 export type MoveInput = { x: number; z: number; guard: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
 export const neutral: MoveInput = { x: 0, z: 0, guard: false };
 type Effect = 'jab' | 'heavy' | 'block' | 'parry' | 'break' | 'dodge' | 'jump' | 'ko' | 'fall' | 'swing';
@@ -19,41 +19,52 @@ export interface Fighter {
   move?: Move;
   recoil: number;
   lockedUntil: number;
+  score: number;
+  spawnShield: number;
+  respawnAt: number;
+  lastHit?: { by: number; tick: number };
 }
 
 export class Match {
   readonly world = new RAPIER.World({ x: 0, y: -23, z: 0 });
   readonly floor: RAPIER.Collider;
-  readonly fighters: [Fighter, Fighter];
+  readonly fighters: Fighter[];
   readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack }[] = [];
   tick = 0;
   result: number | null | undefined;
-  private botDecision = 0;
+  private readonly botDecision: number[] = [];
 
-  constructor(ids: [FighterId, FighterId]) {
+  constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival') {
     this.world.timestep = STEP;
     this.floor = this.world.createCollider(RAPIER.ColliderDesc.cylinder(.58, RADIUS)
       .setTranslation(0, -.58, 0).setFriction(.35));
-    this.fighters = [this.spawn(ids[0], -2.35), this.spawn(ids[1], 2.35)];
+    this.fighters = ids.map((id, index) => this.spawn(id, index, ids.length));
   }
 
-  private spawn(id: FighterId, x: number): Fighter {
+  private spawnPoint(index: number, total: number) {
+    const angle = -Math.PI / 2 + index * Math.PI * 2 / total;
+    const ring = total === 2 ? 2.35 : RADIUS * .61;
+    return { x: Math.sin(angle) * ring, y: BODY_HEIGHT + .03, z: Math.cos(angle) * ring };
+  }
+
+  private spawn(id: FighterId, index: number, total: number): Fighter {
+    const point = this.spawnPoint(index, total);
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(x, BODY_HEIGHT + .03, 0).lockRotations().setCcdEnabled(true));
+      .setTranslation(point.x, point.y, point.z).lockRotations().setCcdEnabled(true));
     this.world.createCollider(RAPIER.ColliderDesc.capsule(.54, .40).setFriction(.13).setDensity(1), body);
-    return { id, body, hp: MAX_HP, stamina: 100, angle: x < 0 ? Math.PI / 2 : -Math.PI / 2,
-      grounded: false, guard: false, recoil: 0, lockedUntil: 0 };
+    return { id, body, hp: MAX_HP, stamina: 100, angle: Math.atan2(-point.x, -point.z),
+      grounded: false, guard: false, recoil: 0, lockedUntil: 0, score: 0, respawnAt: 0, spawnShield: 0 };
   }
 
   private emit(kind: Effect, fighter: Fighter, angle = fighter.angle, attack?: Attack) {
     this.events.push({ kind, point: fighter.body.translation(), angle, attack });
   }
 
-  private prepare(f: Fighter, rival: Fighter, input: MoveInput) {
+  private prepare(f: Fighter, rival: Fighter | undefined, input: MoveInput) {
     if (f.eliminated) return;
     if (f.move && this.tick >= f.move.ends) f.move = undefined;
     const pos = f.body.translation();
-    const target = rival.body.translation();
+    const target = rival?.body.translation() ?? { x: 0, y: 0, z: 0 };
     const vel = f.body.linvel();
     const radial = Math.hypot(pos.x, pos.z);
     const ray = new RAPIER.Ray(pos, { x: 0, y: -1, z: 0 });
@@ -100,23 +111,29 @@ export class Match {
       z: b.z + (dz * speed - b.z) * .24 * air }, true);
   }
 
-  private attack(f: Fighter, other: Fighter) {
+  private attack(f: Fighter) {
     const move = f.move;
-    if (!move || f.eliminated || other.eliminated || (move.kind !== 'jab' && move.kind !== 'heavy')) return;
+    if (!move || f.eliminated || (move.kind !== 'jab' && move.kind !== 'heavy')) return;
     const age = this.tick - move.since;
     const spec = attackSpec(move.kind, f.id);
     if (age === spec.active) this.emit('swing', f, f.angle, move.kind);
     if (move.landed || age < spec.active || age >= spec.end) return;
-    const x = f.body.translation(), y = other.body.translation();
-    const dx = y.x - x.x, dz = y.z - x.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance > spec.reach || Math.abs(y.y - x.y) > 1.22 || !inArc(dx, dz, f.angle, spec.arc)) return;
-    const defenseAge = this.tick - (other.move?.since ?? 0);
-    if (other.move?.kind === 'dodge' && defenseAge >= 1 && defenseAge < 12) return;
-    move.landed = true;
-    const defense = other.move?.kind === 'parry' && defenseAge >= 1 && defenseAge <= 9 ? 'parry' : other.guard ? 'block' : 'none';
-    return { f, other, move: move.kind, spec, dx, dz, distance, outcome: hitOutcome(
-      move.kind, inArc(-dx, -dz, other.angle, .12), defense, other.stamina) };
+    const point = f.body.translation();
+    const candidates = this.fighters.flatMap(other => {
+      if (other === f || other.eliminated || this.tick < other.spawnShield) return [];
+      const y = other.body.translation();
+      const dx = y.x - point.x, dz = y.z - point.z, distance = Math.hypot(dx, dz);
+      if (distance > spec.reach || Math.abs(y.y - point.y) > 1.22 || !inArc(dx, dz, f.angle, spec.arc)) return [];
+      const defenseAge = this.tick - (other.move?.since ?? 0);
+      if (other.move?.kind === 'dodge' && defenseAge >= 1 && defenseAge < 12) return [];
+      const defense = other.move?.kind === 'parry' && defenseAge >= 1 && defenseAge <= 9
+        ? 'parry' : other.guard ? 'block' : 'none';
+      return [{ f, other, move: move.kind as Attack, spec, dx, dz, distance, outcome: hitOutcome(
+        move.kind as Attack, inArc(-dx, -dz, other.angle, .12), defense, other.stamina) }];
+    });
+    const target = candidates.sort((a, b) => a.distance - b.distance)[0];
+    if (target) move.landed = true;
+    return target;
   }
 
   private resolve(hit: NonNullable<ReturnType<Match['attack']>>) {
@@ -130,6 +147,7 @@ export class Match {
     const blocked = outcome === 'block';
     if (blocked) other.stamina = Math.max(0, other.stamina - (move === 'heavy' ? 34 : 18));
     if (outcome === 'break') other.stamina = 0;
+    const wasAlive = other.hp > 0;
     other.hp = Math.max(0, other.hp - (blocked ? 0 : spec.damage));
     this.emit(outcome === 'hit' ? move : outcome, other, f.angle, move);
     const force = spec.force * (blocked ? .23 : 1 + (100 - other.hp) / 135);
@@ -138,32 +156,67 @@ export class Match {
       y: spec.lift * (blocked ? 0 : 1), z: (distance ? dz / distance : fallbackZ) * force }, true);
     other.recoil = this.tick + (blocked ? 7 : move === 'heavy' ? 25 : 11);
     if (!blocked) {
+      if (wasAlive) other.lastHit = { by: this.fighters.indexOf(f), tick: this.tick };
       other.guard = false;
       other.move = { kind: 'hurt', since: this.tick, ends: this.tick + (outcome === 'break' ? 38 : 21) };
     }
   }
 
-  private bot(): MoveInput {
-    const [player, bot] = this.fighters;
-    const a = player.body.translation(), b = bot.body.translation();
-    if (Math.hypot(b.x, b.z) > RADIUS - .9) return { x: -b.x, z: -b.z, guard: false };
-    const x = a.x - b.x, z = a.z - b.z;
-    const range = Math.hypot(x, z);
-    if (range > 1.85) return { x, z, guard: false };
-    if (this.tick < this.botDecision || bot.move) return neutral;
-    this.botDecision = this.tick + 40 + (Math.floor(this.tick / 8) % 17);
-    const pattern = Math.floor(this.tick / 29) % 5;
-    return { ...neutral, action: pattern < 2 ? 'heavy' : pattern === 4 && player.move?.kind === 'heavy' ? 'parry' : 'jab' };
+  private nearest(fighter: Fighter) {
+    const origin = fighter.body.translation();
+    let closest: Fighter | undefined;
+    let distance = Infinity;
+    for (const other of this.fighters) {
+      if (other === fighter || other.eliminated) continue;
+      const point = other.body.translation();
+      const gap = Math.hypot(point.x - origin.x, point.z - origin.z);
+      if (gap < distance) {
+        closest = other;
+        distance = gap;
+      }
+    }
+    return closest;
   }
 
-  step(first: MoveInput, second?: MoveInput) {
+  private bot(index: number, rival: Fighter | undefined): MoveInput {
+    const f = this.fighters[index], b = f.body.translation();
+    if (f.eliminated || !rival) return neutral;
+    const radial = Math.hypot(b.x, b.z);
+    const a = rival.body.translation(), x = a.x - b.x, z = a.z - b.z;
+    const range = Math.hypot(x, z);
+    if (radial > RADIUS - .85 && (range > 2.0 || x * b.x + z * b.z > 0)) {
+      return { x: -b.x, z: -b.z, guard: false };
+    }
+    if (range > Math.min(1.86, 1.76 * profiles[f.id].reach)) return { x, z, guard: false };
+    if (this.tick < (this.botDecision[index] ?? index * 6) || f.move) return neutral;
+    this.botDecision[index] = this.tick + 31 + (Math.floor(this.tick / 8 + index * 17) % 25);
+    const pattern = (Math.floor(this.tick / 29) + index * 2) % 5;
+    return { ...neutral, action: pattern < 3 ? 'heavy' : pattern === 4 && rival.move?.kind === 'heavy' ? 'parry' : 'jab' };
+  }
+
+  private respawn(fighter: Fighter, index: number) {
+    const threats = this.fighters.filter(other => other !== fighter && !other.eliminated).map(other => other.body.translation());
+    const total = this.fighters.length;
+    const clearance = (point: Point) => Math.min(...threats.map(p => Math.hypot(p.x - point.x, p.z - point.z)));
+    const points = this.fighters.map((_, slot) => this.spawnPoint((slot + index) % total, total));
+    const at = points.sort((a, b) => clearance(b) - clearance(a))[0];
+    fighter.body.setTranslation(at, true);
+    fighter.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    fighter.body.setEnabled(true);
+    Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, -at.z), guard: false, grounded: false,
+      eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + 40, respawnAt: 0, lastHit: undefined });
+  }
+
+  step(first: MoveInput | readonly (MoveInput | undefined)[], second?: MoveInput) {
     if (this.result !== undefined) return;
     this.tick++;
-    const [a, b] = this.fighters;
-    this.prepare(a, b, first);
-    this.prepare(b, a, second ?? this.bot());
-    // Resolve from the same pre-impact snapshot so simultaneous hits can trade.
-    const candidates = [this.attack(a, b), this.attack(b, a)];
+    const inputs = Array.isArray(first) ? first : [first as MoveInput, second];
+    this.fighters.forEach((f, index) => {
+      if (this.mode === 'score' && f.eliminated && this.tick >= f.respawnAt) this.respawn(f, index);
+      const rival = this.nearest(f);
+      this.prepare(f, rival, inputs[index] ?? this.bot(index, rival));
+    });
+    const candidates = this.fighters.map(fighter => this.attack(fighter));
     for (const hit of candidates) if (hit) this.resolve(hit);
     this.world.step();
     for (const f of this.fighters) {
@@ -174,8 +227,12 @@ export class Match {
       f.eliminated = reason;
       f.move = { kind: 'ko', since: this.tick, ends: this.tick + 34 };
       f.guard = false;
+      f.respawnAt = this.tick + 105;
+      f.body.setEnabled(false);
+      if (f.lastHit && this.tick - f.lastHit.tick < 240) this.fighters[f.lastHit.by].score++;
       this.emit(reason, f);
     }
-    this.result = survivalResult(this.fighters.map(f => !f.eliminated));
+    this.result = this.mode === 'score' ? scoreResult(this.fighters.map(f => f.score), this.tick)
+      : survivalResult(this.fighters.map(f => !f.eliminated));
   }
 }

@@ -97,7 +97,7 @@ try {
   await mobile.waitForFunction(() => document.getElementById('skip').onclick);
   await mobile.locator('#skip').click();
   await mobile.locator('#opening').waitFor({ state: 'hidden' });
-  await mobile.locator('#player option').first().waitFor({ state: 'attached' });
+  await mobile.locator('.fighter-card').first().waitFor({ state: 'attached' });
   await mobile.waitForFunction(() => !document.querySelector('#start').disabled);
   assert.equal(await mobile.locator('#game').evaluate(el => el.scrollWidth), 390);
   assert.ok(await mobile.locator('#start').isVisible());

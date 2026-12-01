@@ -48,3 +48,19 @@ export function survivalResult(alive: readonly boolean[]) {
   if (survivors.length > 1) return undefined;
   return survivors[0] ?? null;
 }
+
+export const PARTY_SIZE = 8;
+export const modes = {
+  survival: { name: 'Supervivencia', description: 'Gana el último luchador en pie.' },
+  score: { name: 'Refriega', description: 'Reaparece y suma 5 eliminaciones antes que los demás.' },
+} as const;
+export type ModeId = keyof typeof modes;
+export const SCORE_GOAL = 5;
+export const ROUND_LIMIT = 150 * 60;
+
+export function scoreResult(scores: readonly number[], tick: number) {
+  const best = Math.max(...scores);
+  if (best < SCORE_GOAL && tick < ROUND_LIMIT) return undefined;
+  const winners = scores.flatMap((score, index) => score === best ? [index] : []);
+  return winners.length === 1 ? winners[0] : null;
+}

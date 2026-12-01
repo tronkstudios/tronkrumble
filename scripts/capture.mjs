@@ -16,21 +16,15 @@ try {
   await page.screenshot({path: output + '/menu.png'});
   await page.locator('#bones').check();
   await page.locator('#clip').selectOption('heavy');
-  const first = page.locator('#player'), second = page.locator('#rival');
-  const pairs = [['bronko', 'pico'], ['rusty', 'bur'], ['rexx', 'krakx'], ['wartis', 'burgor'], ['lornton', 'bronko']];
-  for (const [a, b] of pairs) {
-    await first.selectOption(a);
-    await second.selectOption(b);
-    await page.waitForFunction(() => window.rumbleInspect().ready);
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: output + '/' + a + '-' + b + '.png' });
+  for (const id of ['bronko', 'pico', 'rusty', 'bur', 'rexx', 'krakx', 'wartis', 'burgor', 'lornton']) {
+    await page.locator(`[data-fighter="${id}"]`).click();
+    await page.waitForFunction(fighter => window.rumbleInspect()?.ready && window.rumbleInspect().selected === fighter, id);
+    await page.waitForTimeout(200);
+    await page.screenshot({path: output + '/' + id + '.png'});
   }
   await page.locator('#bones').uncheck();
-  await first.selectOption('bronko');
-  await second.selectOption('rexx');
-  await page.waitForFunction(() => window.rumbleInspect().ready);
-  await page.locator('#mode').selectOption('local');
   await page.locator('#start').click();
+  await page.waitForFunction(() => window.rumbleInspect()?.fighters?.length === 8);
   await page.waitForTimeout(750);
   await page.screenshot({path: output + '/arena.png'});
 } finally {

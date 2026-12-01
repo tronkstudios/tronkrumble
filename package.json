@@ -1,16 +1,17 @@
 {
   "name": "tronk-rumble",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "tsx --test src/rules.test.ts src/match.test.ts",
+    "test": "tsx --test src/rules.test.ts src/match.test.ts src/wire.test.ts",
     "capture": "node scripts/capture.mjs",
     "test:browser": "node scripts/opening.mjs && node scripts/survival.mjs",
     "bake": "blender -b --python-exit-code 1 -P scripts/animate.py",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "portraits": "node scripts/portraits.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",

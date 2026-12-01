@@ -1,6 +1,10 @@
 node_modules/
 dist/
 .env*
+!.env.example
 capture.png
 
 captures/
+
+supabase/.temp/
+supabase/.branches/

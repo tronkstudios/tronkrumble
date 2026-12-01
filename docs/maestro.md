@@ -1,5 +1,11 @@
 # TRONK RUMBLE · Documento maestro
 
+## Corte 0.6 · Plantel, modos y salas de ocho
+
+El menú muestra retratos de los nueve luchadores, renderizados en Three.js a partir de las mismas mallas y poses del juego. En cada partida aparecen ocho participantes. Supervivencia elimina permanentemente durante la ronda y Refriega permite reaparecer, con victoria a cinco eliminaciones o por puntuación al terminar 150 segundos. Las caídas recientes tras un golpe cuentan para quien lo provocó. La pantalla de combate muestra las ocho vidas y las bajas o puntuaciones.
+
+Los botones Online y Contra la IA comparten la selección de modo. La opción local empieza con siete bots. La sala privada usa Supabase Auth, Realtime y funciones de Postgres para limitar el aforo, autorizar al anfitrión y restringir el flujo de entradas a su dueño. La función `steam-auth` verifica la respuesta de Steam OpenID y asocia un SteamID estable a una cuenta Supabase, con prueba de un solo uso para devolver la sesión. Consulta [la configuración](online-steam.md). La sesión de producción con Steam requiere la URL pública del proyecto nuevo y la prueba con cuentas reales.
+
 ## Corte 0.5 · Identidad y movimiento · 1 de diciembre de 2026
 
 - Se rediseñaron el menú de selección, la ayuda de controles, el HUD y el panel de resultado. La paleta de cobre, ámbar y marrón oscuro se aplica a la interfaz, el cielo y los materiales de La Turbina. Las mallas estáticas de la arena se agrupan por material y configuración de sombras para reducir llamadas de dibujo.
@@ -63,8 +69,8 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 
 ## Pendiente antes de lanzamiento
 
-- Sesiones de Supabase Auth, perfiles, progresión y desbloqueos validados por servidor y protegidos con RLS. El entorno de esta entrega carece de un proyecto Supabase conectado.
-- Multijugador online con simulación autoritativa, sincronización, validación de entradas, reconexión y pruebas con latencia. Supabase queda previsto para identidad, salas y servicios, con evaluación de un servidor dedicado para partidas competitivas.
+- Conexión al proyecto Supabase alojado, prueba de Steam con cuentas reales, perfiles visibles, progresión y desbloqueos validados por un servidor de partida.
+- Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
 - Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
-- Cuatro arenas adicionales para Supervivencia y cinco por cada modo adicional que se confirme para el lanzamiento. Los tres escenarios provisionales quedan documentados como prototipos históricos.
+- Cuatro arenas adicionales por cada modo vigente. La Turbina es la primera arena compartida de Supervivencia y Refriega. Los tres escenarios provisionales quedan documentados como prototipos históricos.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.

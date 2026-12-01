@@ -1,0 +1,7 @@
+project_id = "tronk-rumble"
+
+[functions.steam-auth]
+verify_jwt = false
+
+[auth]
+enable_signup = false

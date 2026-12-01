@@ -23,33 +23,29 @@
       <section id="menu" aria-labelledby="title">
         <div class="menu-brand">
           <h1 id="title"><img src="%BASE_URL%brand/rumble.png" alt="TRONK RUMBLE"></h1>
-          <p>Combate en arena <span></span> Supervivencia</p>
+          <p>Combate en arena <span></span> 8 luchadores</p>
         </div>
-        <div class="setup">
-          <div class="setup-top"><h2>Prepara el combate</h2><span class="slash-mark" aria-hidden="true"></span></div>
-          <div class="picks">
-            <label class="picker home">Tu luchador
-              <select id="player"></select>
-              <span id="style-a" class="fighter-style"></span>
-            </label>
-            <label class="picker away">Rival
-              <select id="rival"></select>
-              <span id="style-b" class="fighter-style"></span>
-            </label>
-          </div>
-          <label class="mode">Tipo de partida
-            <select id="mode">
-              <option value="bot">Contra la IA</option>
-              <option value="local">Dos jugadores · local</option>
-            </select>
-          </label>
-          <button id="start" type="button" class="action" disabled><span id="start-label">¡A luchar!</span><span aria-hidden="true">→</span></button>
-          <p id="status" role="status">Cargando luchadores…</p>
+        <div class="setup roster-setup">
+          <div class="setup-top"><h2>Elige tu luchador</h2><span class="slash-mark" aria-hidden="true"></span></div>
+          <div id="roster" role="group" aria-label="Luchadores"></div>
+          <p id="status" role="status">Cargando luchador…</p>
         </div>
         <div id="inspection" hidden>
           <label><input id="bones" type="checkbox"> Ver esqueletos</label>
           <label>Clip <select id="clip"></select></label>
         </div>
+        <section id="queue" class="setup" aria-labelledby="queue-title">
+          <div class="queue-fighter"><div><p>Tu luchador</p><strong id="chosen"></strong></div><span id="style-a"></span></div>
+          <fieldset id="modes">
+            <legend id="queue-title">Modo de juego</legend>
+            <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
+            <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
+          </fieldset>
+          <div class="queue-actions">
+            <button id="online" type="button" class="quiet">Jugar online</button>
+            <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
+          </div>
+        </section>
       </section>
 
       <aside id="arena-card" class="arena-card">
@@ -58,17 +54,8 @@
       </aside>
 
       <section id="hud" hidden aria-label="Estado de la partida">
-        <div class="combatant a">
-          <div class="player-line"><span class="player-index">J1</span><b id="name-a"></b><span id="text-a" class="health-value"></span></div>
-          <meter id="hp-a" min="0" max="100" aria-label="Vida J1"></meter>
-          <meter id="stamina-a" min="0" max="100" aria-label="Resistencia J1"></meter>
-        </div>
-        <div class="round">Supervivencia <span id="clock">00:00</span></div>
-        <div class="combatant b">
-          <div class="player-line"><span class="player-index" id="rival-index">IA</span><b id="name-b"></b><span id="text-b" class="health-value"></span></div>
-          <meter id="hp-b" min="0" max="100" aria-label="Vida J2"></meter>
-          <meter id="stamina-b" min="0" max="100" aria-label="Resistencia J2"></meter>
-        </div>
+        <div class="round"><span id="round-mode">Supervivencia</span><span id="clock">00:00</span><span id="round-info"></span></div>
+        <div id="hud-roster"></div>
       </section>
       <div id="callout" aria-hidden="true"></div>
       <p id="help" hidden></p>
@@ -84,21 +71,38 @@
           </div>
         </div>
       </section>
+      <dialog id="online-lobby" aria-labelledby="online-title">
+        <div class="bindings-head"><h2 id="online-title">Sala online</h2><button id="room-close" class="quiet" type="button">Cerrar</button></div>
+        <p id="lobby-message" role="status"></p>
+        <button id="steam-login" type="button" class="action" hidden>Acceder con Steam <span aria-hidden="true">↗</span></button>
+        <div id="room-actions" hidden>
+          <button id="room-create" type="button" class="action">Crear sala <span aria-hidden="true">＋</span></button>
+          <form id="room-join">
+            <label>Código de sala <input id="room-code" type="text" maxlength="7" pattern="[A-Fa-f0-9]{7}" required autocomplete="off"></label>
+            <button type="submit" class="quiet">Unirme</button>
+          </form>
+        </div>
+        <div id="room-wait" hidden>
+          <p class="room-meta"><span id="room-mode"></span><strong id="room-label"></strong><span id="room-count"></span></p>
+          <ol id="room-seats"></ol>
+          <button id="room-start" class="action" type="button" hidden>Iniciar partida <span aria-hidden="true">→</span></button>
+        </div>
+      </dialog>
       <dialog id="bindings" aria-labelledby="bindings-title">
         <form method="dialog" class="bindings-head">
           <h2 id="bindings-title">Controles</h2>
           <button class="quiet" type="submit">Cerrar</button>
         </form>
         <table>
-          <thead><tr><th>Acción</th><th>Jugador 1</th><th>Jugador 2</th></tr></thead>
+          <thead><tr><th>Acción</th><th>Teclado</th></tr></thead>
           <tbody>
-            <tr><th>Moverse</th><td><kbd>WASD</kbd></td><td><kbd>Flechas</kbd></td></tr>
-            <tr><th>Saltar</th><td><kbd>Espacio</kbd></td><td><kbd>Enter</kbd></td></tr>
-            <tr><th>Golpe básico</th><td><kbd>J</kbd></td><td><kbd>,</kbd></td></tr>
-            <tr><th>Golpe fuerte</th><td><kbd>K</kbd></td><td><kbd>.</kbd></td></tr>
-            <tr><th>Esquivar</th><td><kbd>L</kbd></td><td><kbd>/</kbd></td></tr>
-            <tr><th>Bloquear</th><td><kbd>Q</kbd></td><td><kbd>Shift derecho</kbd></td></tr>
-            <tr><th>Parry</th><td><kbd>E</kbd></td><td><kbd>M</kbd></td></tr>
+            <tr><th>Moverse</th><td><kbd>WASD</kbd></td></tr>
+            <tr><th>Saltar</th><td><kbd>Espacio</kbd></td></tr>
+            <tr><th>Golpe básico</th><td><kbd>J</kbd></td></tr>
+            <tr><th>Golpe fuerte</th><td><kbd>K</kbd></td></tr>
+            <tr><th>Esquivar</th><td><kbd>L</kbd></td></tr>
+            <tr><th>Bloquear</th><td><kbd>Q</kbd></td></tr>
+            <tr><th>Parry</th><td><kbd>E</kbd></td></tr>
           </tbody>
         </table>
       </dialog>

@@ -1,27 +1,27 @@
 import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createArena } from './arena';
-import { createEffects } from './effects';
-import { loadFighter, type FighterModel } from './models';
-import { Match, type MoveInput } from './match';
-import { profiles, roster, STEP, type FighterId } from './rules';
 import { sound, toggleMute, unlock } from './audio';
+import { createEffects } from './effects';
+import { setupLobby } from './lobby';
+import { Match, type MoveInput, type Point } from './match';
+import { loadFighter, type FighterModel } from './models';
+import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
+import { modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, type FighterId, type ModeId } from './rules';
+import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
 const menu = element('menu'), hud = element('hud'), finish = element('finish'), help = element('help');
 const status = element('status'), startButton = element<HTMLButtonElement>('start');
-const selects = [element<HTMLSelectElement>('player'), element<HTMLSelectElement>('rival')];
-const mode = element<HTMLSelectElement>('mode');
-const bindings = element<HTMLDialogElement>('bindings');
-const startLabel = element('start-label');
-const arenaCard = element('arena-card');
+const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
+const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
 const inspection = new URLSearchParams(location.search).has('inspect');
-const bones = element<HTMLInputElement>('bones');
-const clip = element<HTMLSelectElement>('clip');
-const mute = element<HTMLButtonElement>('mute');
+const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
+const mute = element<HTMLButtonElement>('mute'), again = element<HTMLButtonElement>('again');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const opening = createOpening(inspection, reducedMotion);
+const opening = createOpening(inspection || returningFromSteam(), reducedMotion);
+const portraitPath = (id: FighterId) => import.meta.env.BASE_URL + 'portraits/' + id + '.webp';
 
 async function boot() {
   await RAPIER.init();
@@ -48,34 +48,52 @@ async function boot() {
   const updateArena = createArena(scene);
   const effects = createEffects(scene, reducedMotion);
   const tracked = new T.Vector3(), target = new T.Vector3(), desired = new T.Vector3(), glove = new T.Vector3();
-  const rings = [0xffd692, 0xff7c61].map(color => {
-    const mesh = new T.Mesh(new T.RingGeometry(.62, .68, 32), new T.MeshBasicMaterial({ color, transparent: true }));
+  const rings = Array.from({ length: PARTY_SIZE }, () => {
+    const mesh = new T.Mesh(new T.RingGeometry(.62, .68, 32),
+      new T.MeshBasicMaterial({ color: 0xff7c61, transparent: true }));
     mesh.rotation.x = -Math.PI / 2;
     mesh.visible = false;
     scene.add(mesh);
     return mesh;
   });
-  const panels = ['a', 'b'].map(key => ({
-    name: element('name-' + key), text: element('text-' + key),
-    hp: element<HTMLMeterElement>('hp-' + key), stamina: element<HTMLMeterElement>('stamina-' + key),
-  }));
   const callout = element('callout');
-  const clock = element('clock');
   const messages = { jab: '', heavy: '¡GOLPE FUERTE!', block: 'BLOQUEO', parry: '¡PARRY!',
     break: 'GUARDIA ROTA', dodge: '', jump: '', ko: '¡KO!', fall: '¡FUERA!', swing: '' };
-  let match: Match | undefined;
+  let match: Match | undefined, network: NetworkRound | undefined, roomCode: string | undefined;
   let models: FighterModel[] = [];
-  let activeIds: [FighterId, FighterId] = ['bronko', 'rexx'];
+  let previousPositions: Point[] = [];
+  let seat = 0;
+  let chosen: FighterId = 'bronko';
+  let mode: ModeId = 'survival';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
-  let previewReady = false, local = false, previewClip = 'idle';
-  let accumulator = 0;
-  let previousPositions: { x: number; y: number; z: number }[] = [];
-  let wasOpening = false;
+  let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
+  let accumulator = 0, publishedFinish = false;
+  let networkEvents: Match['events'] = [];
+  let waitingSince = 0, lastHeartbeat = 0;
 
-  selects.forEach((select, index) => {
-    for (const id of roster) select.add(new Option(id.toUpperCase(), id));
-    select.value = activeIds[index];
-    select.onchange = () => { void preview(); };
+  const rosterPanel = element('roster');
+  const cards = roster.map(id => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'fighter-card';
+    card.dataset.fighter = id;
+    const image = new Image(300, 330);
+    image.src = portraitPath(id);
+    image.alt = '';
+    image.decoding = 'async';
+    const name = document.createElement('strong');
+    name.textContent = id.toUpperCase();
+    card.append(image, name);
+    card.onclick = () => {
+      if (chosen === id && previewReady) return;
+      chosen = id;
+      void preview();
+    };
+    rosterPanel.append(card);
+    return card;
+  });
+  document.querySelectorAll<HTMLInputElement>('#modes input').forEach(button => {
+    button.onchange = () => { if (button.checked) mode = button.value as ModeId; };
   });
   element('inspection').hidden = !inspection;
   for (const name of ['idle', 'run', 'jump', 'land', 'block', 'parry', 'dodge', 'hurt', 'ko', 'jab', 'heavy']) {
@@ -97,155 +115,259 @@ async function boot() {
     models = next;
     for (const model of models) scene.add(model.root, model.skeleton);
   }
-
+  function blockSelection(disabled: boolean) {
+    cards.forEach(card => { card.disabled = disabled; });
+    onlineButton.disabled = disabled;
+    startButton.disabled = disabled || !previewReady;
+    document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
+  }
   async function preview() {
     const request = ++loadId;
     previewReady = false;
+    const id = chosen;
     startButton.disabled = true;
-    startLabel.textContent = '¡A luchar!';
-    status.textContent = 'Cargando luchadores…';
-    const ids = selects.map(select => select.value as FighterId) as [FighterId, FighterId];
-    element('style-a').textContent = profiles[ids[0]].label;
-    element('style-b').textContent = profiles[ids[1]].label;
+    startLabel.textContent = 'Jugar contra la IA';
+    status.textContent = 'Cargando luchador…';
+    cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.fighter === id)));
+    element('chosen').textContent = id.toUpperCase();
+    element('style-a').textContent = profiles[id].label;
     try {
-      const next = await Promise.all(ids.map(loadFighter));
-      if (request !== loadId) {
-        next.forEach(model => model.skeleton.dispose());
-        return;
-      }
-      showModels(next);
-      activeIds = ids;
+      const model = await loadFighter(id);
+      if (request !== loadId) { model.skeleton.dispose(); return; }
+      showModels([model]);
       previewReady = true;
-      status.textContent = inspection ? next.map((m, i) => ids[i] + ' · ' + m.bones + ' huesos').join(' / ') : '';
+      status.textContent = inspection ? id + ' · ' + model.bones + ' huesos' : '';
     } catch (error) {
       if (request !== loadId) return;
       console.error(error);
-      status.textContent = 'No se pudo cargar un luchador.';
-      startLabel.textContent = 'Reintentar carga';
+      status.textContent = 'No se pudo cargar el luchador. Pulsa su ficha para reintentar.';
     } finally {
-      if (request === loadId) startButton.disabled = false;
+      if (request === loadId) startButton.disabled = !previewReady;
     }
   }
 
   const keys = new Set<string>();
-  type Binding = readonly [string, string, string, string, string];
-  const controls: [Binding, Binding] = [
-    ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyQ'], ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ShiftRight'],
-  ];
-  const actions: Record<string, [number, NonNullable<MoveInput['action']>]> = {
-    Space: [0, 'jump'], KeyJ: [0, 'jab'], KeyK: [0, 'heavy'], KeyL: [0, 'dodge'], KeyE: [0, 'parry'],
-    Enter: [1, 'jump'], Comma: [1, 'jab'], Period: [1, 'heavy'], Slash: [1, 'dodge'], KeyM: [1, 'parry'],
-  };
-  const playable = new Set([...controls.flat(), ...Object.keys(actions)]);
-  const queued: [MoveInput['action'], MoveInput['action']] = [undefined, undefined];
-  const active = () => match && match.result === undefined && !bindings.open;
+  const actions: Record<string, NonNullable<MoveInput['action']>> =
+    { Space: 'jump', KeyJ: 'jab', KeyK: 'heavy', KeyL: 'dodge', KeyE: 'parry' };
+  const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', ...Object.keys(actions)]);
+  let queued: MoveInput['action'];
+  const active = () => match && match.result === undefined && (network || !bindings.open);
   addEventListener('keydown', event => {
-    if (!active() || !playable.has(event.code) || event.target instanceof HTMLButtonElement) return;
+    if (!active() || bindings.open || !playable.has(event.code) || event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     keys.add(event.code);
-    const binding = actions[event.code];
-    if (!event.repeat && binding) queued[binding[0]] = binding[1];
+    if (!event.repeat && actions[event.code]) queued = actions[event.code];
   });
-  addEventListener('keyup', event => keys.delete(event.code));
-  function clearInput() {
-    keys.clear();
-    queued.fill(undefined);
-  }
-  element('controls').onclick = () => {
-    clearInput();
-    bindings.showModal();
-  };
+  addEventListener('keyup', e => keys.delete(e.code));
+  function clearInput() { keys.clear(); queued = undefined; }
+  element('controls').onclick = () => { clearInput(); bindings.showModal(); };
   addEventListener('blur', clearInput);
   document.addEventListener('visibilitychange', clearInput);
-  const down = (key: string) => Number(keys.has(key));
-  function input(index: number): MoveInput {
-    const [left, right, forward, back, guard] = controls[index];
-    const action = queued[index];
-    queued[index] = undefined;
-    return { x: down(right) - down(left), z: down(back) - down(forward), guard: keys.has(guard), action };
+  function input(): MoveInput {
+    const down = (key: string) => Number(keys.has(key));
+    const action = queued;
+    queued = undefined;
+    return { x: down('KeyD') - down('KeyA'), z: down('KeyS') - down('KeyW'), guard: keys.has('KeyQ'), action };
   }
 
-  function start() {
-    if (!previewReady) {
-      void preview();
-      return;
-    }
-    void unlock();
-    clearInput();
-    match?.world.free();
-    match = new Match(activeIds);
-    previousPositions = match.fighters.map(fighter => fighter.body.translation());
-    models.forEach(model => model.reset());
-    document.body.classList.add('in-match');
-    arenaCard.hidden = true;
-    local = mode.value === 'local';
-    finish.hidden = menu.hidden = true;
-    hud.hidden = help.hidden = false;
-    help.textContent = local ? 'J1 WASD · Espacio J K L Q E   /   J2 flechas · Enter , . / Shift derecho M'
-      : 'WASD mover · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
-    document.activeElement instanceof HTMLElement && document.activeElement.blur();
-    rings.forEach(ring => { ring.visible = true; });
-    callout.dataset.tone = '';
-    callout.textContent = '¡A LUCHAR!';
-    messageTime = .9;
-    finishTime = 0;
-    accumulator = 0;
-    updateHud();
+  const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
+  const lobby = setupLobby(() => ({ fighter: chosen, mode }), async state => {
+    if (state.players.length !== PARTY_SIZE) throw Error('Se necesitan 8 luchadores.');
+    await launch(state.players.map(entry => entry.fighter), state.mode, state);
+  });
+  onlineButton.onclick = lobby.open;
+
+  function disconnect() {
+    network?.close();
+    if (roomCode) void room('leave_room', { room_code: roomCode }).catch(() => undefined);
+    network = undefined;
+    roomCode = undefined;
   }
-  startButton.onclick = start;
-  element('again').onclick = start;
-  element('back').onclick = () => {
+  async function launch(ids: FighterId[], gameMode: ModeId, online?: Lobby) {
+    if (launching) return;
+    launching = true;
+    blockSelection(true);
+    ++loadId;
+    status.textContent = 'Preparando a los 8 luchadores…';
+    try {
+      const loaded = await Promise.all(ids.map(loadFighter));
+      const connection = online ? await connectRound(online).catch(error => {
+        loaded.forEach(model => model.skeleton.dispose());
+        throw error;
+      }) : undefined;
+      disconnect();
+      match?.world.free();
+      network = connection;
+      roomCode = online?.code;
+      seat = online?.you ?? 0;
+      match = new Match(ids, gameMode);
+      showModels(loaded);
+      previousPositions = match.fighters.map(f => f.body.translation());
+      clearInput();
+      document.body.classList.add('in-match');
+      arenaCard.hidden = true;
+      finish.hidden = menu.hidden = true;
+      hud.hidden = help.hidden = false;
+      help.textContent = 'WASD mover · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+      callout.dataset.tone = '';
+      callout.textContent = '¡A LUCHAR!';
+      messageTime = .9;
+      finishTime = accumulator = 0;
+      networkEvents = [];
+      publishedFinish = false;
+      waitingSince = online ? performance.now() : 0;
+      lastHeartbeat = 0;
+      rings.forEach((ring, i) => { ring.material.color.setHex(i === seat ? 0xffe09b : 0xe18b66); });
+      buildHud(ids);
+      updateHud();
+      document.activeElement instanceof HTMLElement && document.activeElement.blur();
+    } finally {
+      launching = false;
+      blockSelection(false);
+      status.textContent = '';
+    }
+  }
+  function start(again = false) {
+    if (!previewReady || launching) return;
+    void unlock();
+    const gameMode = again ? match?.mode ?? mode : mode;
+    void launch(lineup(chosen), gameMode).catch(error => {
+      console.error(error);
+      status.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
+    });
+  }
+  startButton.onclick = () => start();
+  async function back(online = false) {
+    disconnect();
     match?.world.free();
     match = undefined;
     finish.hidden = hud.hidden = help.hidden = true;
-    menu.hidden = false;
-    arenaCard.hidden = false;
+    menu.hidden = arenaCard.hidden = false;
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
-    startButton.focus();
-  };
+    callout.textContent = '';
+    await preview();
+    if (online) lobby.open();
+    else cards.find(card => card.dataset.fighter === chosen)?.focus({ preventScroll: true });
+  }
+  again.onclick = () => network ? void back(true) : start(true);
+  element('back').onclick = () => { void back(); };
+  addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
+  let players: { card: HTMLElement; hp: HTMLMeterElement; score: HTMLElement }[] = [];
+  function buildHud(ids: FighterId[]) {
+    players = ids.map((id, i) => {
+      const card = document.createElement('div');
+      card.className = 'hud-card';
+      card.dataset.local = String(i === seat);
+      const portrait = new Image();
+      portrait.src = portraitPath(id);
+      portrait.alt = '';
+      const stats = document.createElement('div');
+      stats.className = 'stats';
+      const name = document.createElement('b');
+      name.textContent = id.toUpperCase() + (i === seat ? ' · Tú' : '');
+      const hp = document.createElement('meter');
+      hp.setAttribute('aria-label', 'Vida de ' + id);
+      hp.max = 100;
+      const score = document.createElement('small');
+      stats.append(name, hp, score);
+      card.append(portrait, stats);
+      return { card, hp, score };
+    });
+    element('hud-roster').replaceChildren(...players.map(p => p.card));
+    element('round-mode').textContent = modes[match!.mode].name;
+  }
   function updateHud() {
     if (!match) return;
+    const competition = match.mode === 'score';
     match.fighters.forEach((fighter, index) => {
-      const panel = panels[index];
-      panel.name.textContent = fighter.id.toUpperCase();
-      element('rival-index').textContent = local ? 'J2' : 'IA';
-      panel.hp.value = fighter.hp;
-      panel.stamina.value = fighter.stamina;
-      panel.text.textContent = fighter.hp + ' PV';
+      const p = players[index];
+      p.hp.value = fighter.eliminated ? 0 : fighter.hp;
+      p.card.dataset.eliminated = String(Boolean(fighter.eliminated));
+      p.score.textContent = competition ? fighter.score + ' KO' : '';
     });
-    const seconds = Math.floor(match.tick * STEP);
-    clock.textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+    const ticks = competition ? Math.max(0, ROUND_LIMIT - match.tick) : match.tick;
+    const seconds = Math.floor(ticks * STEP);
+    element('clock').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+    element('round-info').textContent = competition ? 'Meta · 5 KO' : match.fighters.filter(f => !f.eliminated).length + ' en pie';
   }
-  function showResult() {
+  function showResult(disconnected = false) {
     if (!match) return;
     const winner = match.result;
-    element('result').textContent = winner == null ? 'EMPATE' : match.fighters[winner].id.toUpperCase() + ' GANA';
-    element('reason').textContent = winner == null ? 'Los dos luchadores quedaron eliminados en el mismo instante.'
-      : match.fighters[1 - winner].eliminated === 'ko' ? 'El rival se quedó sin vida.' : 'El rival cayó de la plataforma.';
+    element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : match.fighters[winner].id.toUpperCase() + ' GANA';
+    element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
+      : match.mode === 'score' ? 'Puntuación final de Refriega.' : 'Fin de Supervivencia.';
+    again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
     finish.hidden = false;
     help.hidden = true;
-    element('again').focus();
+    again.focus();
   }
 
-  function step() {
-    if (!active() || !match) return;
-    previousPositions = match.fighters.map(fighter => fighter.body.translation());
-    match.step(input(0), local ? input(1) : undefined);
-    for (const event of match.events) {
+  function playEffects(events: Match['events']) {
+    for (const event of events) {
       effects.add(event);
       sound(event.kind, event.point.x);
       const message = messages[event.kind];
       if (message) {
         callout.textContent = message;
-        callout.dataset.tone = ['block', 'parry'].includes(event.kind) ? 'defense' : '';
-        messageTime = .65;
+        callout.dataset.tone = event.kind === 'block' || event.kind === 'parry' ? 'defense' : '';
+        messageTime = .62;
       }
       if (!reducedMotion && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
     }
+  }
+  function step() {
+    if (!match || !active()) return;
+    if (network?.host && waitingSince) {
+      const now = performance.now();
+      if (!network.allReady()) {
+        callout.textContent = 'ESPERANDO A LOS 8';
+        messageTime = .22;
+        if (now - lastHeartbeat > 900) {
+          network.publish(snapshot(match, []));
+          lastHeartbeat = now;
+        }
+        if (now - waitingSince > 45000) {
+          match.result = null;
+          network.publish(snapshot(match, []));
+          showResult(true);
+        }
+        return;
+      }
+      waitingSince = 0;
+      callout.textContent = '¡A LUCHAR!';
+      messageTime = .95;
+    }
+    previousPositions = match.fighters.map(f => f.body.translation());
+    const localInput = input();
+    match.step(network ? network.inputs(localInput) : [localInput]);
+    playEffects(match.events);
+    if (network) {
+      networkEvents.push(...match.events);
+      if (match.tick % 5 === 0 || match.result !== undefined) {
+        network.publish(snapshot(match, networkEvents));
+        networkEvents = [];
+      }
+      publishedFinish = match.result !== undefined;
+    }
     match.events.length = 0;
     updateHud();
+  }
+  function advanceRemote() {
+    if (!match || !network || network.host || !active()) return;
+    network.send(input());
+    const frame = network.take();
+    if (frame) {
+      previousPositions = match.fighters.map(f => f.body.translation());
+      installFrame(match, frame);
+      playEffects(frame.effects);
+      updateHud();
+    }
+    if (performance.now() - network.lastFrameTime > 14000 && match.result === undefined) {
+      match.result = null;
+      showResult(true);
+    }
   }
 
   function render(dt: number) {
@@ -253,26 +375,30 @@ async function boot() {
     if (openingShot) {
       const stage = models[0];
       const phase = opening.poseTime();
-      stage.root.visible = true;
       const anticipation = T.MathUtils.smoothstep(phase, .20, .44);
+      stage.root.visible = true;
       stage.root.position.set(.13, 0, -.60 + .39 * anticipation);
       stage.root.rotation.y = -.22 + phase * .15;
       stage.stage(dt, phase);
-      models[1].root.visible = false;
       target.set(.05 - .25 * anticipation, 1.26 + .15 * anticipation, .44);
       desired.set(-.22, 1.65, 3.82 - 1.88 * anticipation);
       tracked.copy(target);
       camera.position.copy(desired);
       wasOpening = true;
     } else if (match) {
-      const [a, b] = match.fighters.map(f => f.body.translation());
-      const gap = Math.hypot(a.x - b.x, a.z - b.z);
-      target.set((a.x + b.x) * .5, Math.max(.74, (a.y + b.y) * .47), (a.z + b.z) * .5);
-      const pull = Math.min(7.5, gap * .5) + Math.max(0, 1.4 - camera.aspect) * 5;
-      desired.set(target.x * .58, 7.7 + pull * .69, target.z + 11.6 + pull);
+      const points = match.fighters.filter(f => !f.eliminated).map(f => f.body.translation());
+      const center = points.reduce<T.Vector3>((v, p) => v.set(v.x + p.x, 0, v.z + p.z), target.set(0, 0, 0));
+      center.divideScalar(Math.max(1, points.length));
+      const spread = Math.max(0, ...points.map(p => Math.hypot(p.x - center.x, p.z - center.z)));
+      const own = match.fighters[seat].body.translation();
+      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), .19);
+      center.y = .76;
+      const pull = Math.min(7.5, spread * .94) + Math.max(0, 1.4 - camera.aspect) * 5;
+      desired.set(center.x * .64, 8.5 + pull * .72, center.z + 12.2 + pull);
       models.forEach((model, index) => {
         const f = match!.fighters[index], p = f.body.translation();
-        const fraction = Math.min(1, accumulator / STEP);
+        const ratio = network && !network.host ? (performance.now() - network.lastFrameTime) / 84 : accumulator / STEP;
+        const fraction = Math.min(1, Math.max(0, ratio));
         const previous = previousPositions[index];
         const smooth = match!.result === undefined && previous ? {
           x: previous.x + (p.x - previous.x) * fraction,
@@ -280,31 +406,28 @@ async function boot() {
           z: previous.z + (p.z - previous.z) * fraction,
         } : p;
         const tick = match!.tick + (match!.result === undefined ? fraction : finishTime / STEP);
+        model.root.visible = !f.eliminated || (f.eliminated === 'ko' && tick < (f.move?.ends ?? 0) + 35);
         const foot = model.update(f, tick, dt, smooth);
-        if (foot && active()) sound(foot, p.x);
+        if (foot && active() && !f.eliminated) sound(foot, p.x);
         const ring = rings[index];
         ring.position.set(smooth.x, .026, smooth.z);
         ring.visible = f.grounded && !f.eliminated;
-        ring.material.opacity = f.guard ? 1 : .65;
-        model.skeleton.visible = inspection && bones.checked;
+        ring.material.opacity = index === seat || f.guard ? .95 : .56;
+        model.skeleton.visible = model.root.visible && inspection && bones.checked;
       });
     } else {
       const compact = innerWidth <= 780;
-      target.set(compact ? .08 : -.06, compact ? .04 : 1.17, .05);
-      desired.set(compact ? .15 : .22, compact ? 2.25 : 2.64, compact ? 7.6 : 7.25);
-      models.forEach((model, index) => {
+      target.set(compact ? .04 : -.44, compact ? -.34 : .88, .05);
+      desired.set(.20, compact ? 2.25 : 2.57, compact ? 7.4 : 7.8);
+      const model = models[0];
+      if (model) {
         model.root.visible = true;
-        model.root.position.set(compact ? (index ? .53 : -.38) : (index ? 2.57 : 1.34),
-          0, index === 0 ? (compact ? 1.60 : 2.23) : .80);
-        model.root.rotation.y = index === 0 ? -.18 : -.45;
+        model.root.position.set(compact ? .05 : 1.65, 0, compact ? 1.45 : 1.70);
+        model.root.rotation.y = -.23;
         model.preview(dt, previewClip);
         model.skeleton.visible = inspection && bones.checked;
-      });
-      if (wasOpening) {
-        camera.position.copy(desired);
-        tracked.copy(target);
-        wasOpening = false;
       }
+      if (wasOpening) { camera.position.copy(desired); tracked.copy(target); wasOpening = false; }
     }
     tracked.lerp(target, 1 - Math.exp(-dt * 4.5));
     camera.position.lerp(desired, 1 - Math.exp(-dt * 4.8));
@@ -325,18 +448,19 @@ async function boot() {
 
   let last = performance.now();
   function frame(now: number) {
-    const wall = (now - last) / 1000;
-    const dt = Math.min(.09, wall);
+    const wall = Math.max(0, (now - last) / 1000), dt = Math.min(.09, wall);
     last = now;
     if (!document.hidden) {
       if (active()) {
-        accumulator += dt;
-        while (accumulator >= STEP) {
-          step();
-          accumulator -= STEP;
+        if (network && !network.host) advanceRemote();
+        else {
+          accumulator += dt;
+          while (accumulator >= STEP) { step(); accumulator -= STEP; }
         }
       } else if (match && match.result !== undefined && finish.hidden) {
         finishTime += dt;
+        if (network?.host && publishedFinish && Math.floor(finishTime * 10) !== Math.floor((finishTime - dt) * 10))
+          network.publish(snapshot(match, []));
         if (finishTime >= .60) showResult();
       }
       if (messageTime > 0 && (messageTime -= dt) <= 0) callout.textContent = '';
@@ -352,17 +476,18 @@ async function boot() {
   }
   resize();
   addEventListener('resize', resize);
-  camera.position.set(.22, 2.64, 7.25);
-  tracked.set(-.06, 1.17, .05);
+  camera.position.set(.20, 2.57, 7.8);
+  tracked.set(-.44, .88, .05);
   requestAnimationFrame(frame);
   await preview();
-  if (previewReady) opening.ready();
-  else opening.close();
+  if (previewReady) opening.ready(); else opening.close();
+  if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips })),
+    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
-    moves: match?.fighters.map(f => f.move?.kind), facing: match?.fighters.map(f => f.angle),
+    moves: match?.fighters.map(f => f.move?.kind), fighters: match?.fighters.map(f => f.id),
+    mode: match?.mode, alive: match?.fighters.filter(f => !f.eliminated).length,
   }) });
 }
 

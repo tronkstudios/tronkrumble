@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Match, neutral, type MoveInput } from './match';
-import { attackSpec, BODY_HEIGHT, RADIUS } from './rules';
+import { attackSpec, BODY_HEIGHT, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT } from './rules';
 
 await RAPIER.init();
 const act = (action: MoveInput['action']): MoveInput => ({ ...neutral, action });
@@ -80,4 +80,42 @@ test('survival ends from zero life or falling and allows a simultaneous trade', 
       assert.equal(match.tick, tick);
     } finally { match.world.free(); }
   }
+});
+
+test('eight fighters spawn at distinct positions and bots finish both public modes', () => {
+  for (const mode of ['survival', 'score'] as const) {
+    const ids = roster.slice(0, PARTY_SIZE);
+    const match = new Match(ids, mode);
+    try {
+      assert.equal(match.fighters.length, PARTY_SIZE);
+      assert.equal(new Set(match.fighters.map(f => JSON.stringify(f.body.translation()))).size, PARTY_SIZE);
+      let eliminated = false;
+      for (let i = 0; i <= ROUND_LIMIT * 2 && match.result === undefined; i++) {
+        match.step([neutral]);
+        eliminated ||= match.events.some(event => event.kind === 'ko' || event.kind === 'fall');
+        match.events.length = 0;
+      }
+      assert.ok(eliminated, mode);
+      assert.notEqual(match.result, undefined, mode);
+      if (mode === 'survival') assert.ok(match.fighters.filter(f => !f.eliminated).length <= 1);
+      else assert.ok(match.result === null || match.fighters[match.result!].score > 0);
+    } finally { match.world.free(); }
+  }
+});
+
+test('Refriega awards a point to the last attacker and respawns the eliminated fighter', () => {
+  const match = new Match(roster.slice(0, PARTY_SIZE), 'score');
+  const inputs = Array.from({ length: PARTY_SIZE }, () => neutral);
+  try {
+    const target = match.fighters[1];
+    target.lastHit = { by: 0, tick: 0 };
+    target.hp = 0;
+    match.step(inputs);
+    assert.equal(match.fighters[0].score, 1);
+    assert.equal(target.eliminated, 'ko');
+    for (let i = 0; i < 110; i++) match.step(inputs);
+    assert.equal(target.eliminated, undefined);
+    assert.equal(target.hp, 100);
+    assert.equal(target.body.isEnabled(), true);
+  } finally { match.world.free(); }
 });
