@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RADIUS } from './rules';
+import { ARENA_SCALE, TURBINE_RADIUS } from './rules';
 
 const filament = 0xffb360;
 const iron = 0x452a29;
@@ -10,6 +10,7 @@ const brass = 0xffbf73;
 
 export function createArena(scene: T.Scene) {
   const group = new T.Group();
+  group.scale.set(ARENA_SCALE, 1, ARENA_SCALE);
   scene.add(group);
   scene.background = new T.Color(0x6b3b37);
   scene.fog = new T.FogExp2(0x9c5e4d, .024);
@@ -42,6 +43,7 @@ export function createArena(scene: T.Scene) {
     `,
   }));
   sky.renderOrder = -10;
+  sky.scale.set(1 / ARENA_SCALE, 1, 1 / ARENA_SCALE);
   group.add(sky);
   const materials = new Map<number, T.MeshStandardMaterial>();
   function make(g: T.BufferGeometry, color: number, x: number, y: number, z: number, node: T.Object3D = group, shadows = true) {
@@ -64,7 +66,7 @@ export function createArena(scene: T.Scene) {
     ring.rotation.x = -Math.PI / 2;
   };
 
-  disk(RADIUS, RADIUS, .26, 0x52403d, -.13);
+  disk(TURBINE_RADIUS, TURBINE_RADIUS, .26, 0x52403d, -.13);
   for (let i = 0; i < 12; i++) {
     const start = i * Math.PI / 6 + .009;
     const plate = make(new T.RingGeometry(4.10, 7.72, 10, 1, start, Math.PI / 6 - .018),
@@ -76,7 +78,7 @@ export function createArena(scene: T.Scene) {
       pin.castShadow = false;
     }
   }
-  disk(RADIUS, 7.85, .58, copper, -.48);
+  disk(TURBINE_RADIUS, 7.85, .58, copper, -.48);
   disk(7.85, 6.9, .92, iron, -1.20);
   disk(6.88, 4.65, 1.6, dark, -2.35, 0, 0, 16);
   disk(3.1, 2.1, 1.2, copper, -3.58, 0, 0, 16);
@@ -170,6 +172,7 @@ export function createArena(scene: T.Scene) {
   }
 
   group.updateMatrixWorld(true);
+  const localFromWorld = group.matrixWorld.clone().invert();
   const rotating = new Set<T.Object3D>();
   turbines.forEach(fan => fan.traverse(object => rotating.add(object)));
   const batches = new Map<string, T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[]>();
@@ -182,7 +185,7 @@ export function createArena(scene: T.Scene) {
   });
   for (const meshes of batches.values()) {
     if (meshes.length < 2) continue;
-    const transforms = meshes.map(mesh => mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
+    const transforms = meshes.map(mesh => mesh.geometry.clone().applyMatrix4(localFromWorld.clone().multiply(mesh.matrixWorld)));
     const geometry = mergeGeometries(transforms);
     transforms.forEach(part => part.dispose());
     if (!geometry) continue;

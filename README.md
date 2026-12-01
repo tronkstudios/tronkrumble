@@ -20,7 +20,8 @@ Abre la dirección que indica Vite. También puedes usar `iniciar-windows.bat`. 
 
 | Acción | Teclado |
 | --- | --- |
-| Mover | WASD |
+| Caminar | WASD |
+| Correr | Mantener Mayús mientras te mueves |
 | Saltar | Espacio |
 | Ataque básico | J |
 | Ataque fuerte | K |

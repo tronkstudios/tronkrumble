@@ -7,6 +7,7 @@ from mathutils import Vector
 
 source, output = (Path(arg).resolve() for arg in sys.argv[sys.argv.index("--") + 1:])
 layout = json.loads(source.read_text())
+scale = layout["bridge"]["width"] / 7.2
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.unit_settings.system = "METRIC"
@@ -50,10 +51,10 @@ for index, floor in enumerate([*layout["wings"], layout["bridge"]]):
         bridge if index == 2 else boards)
 for number, (x, z) in enumerate(layout["spawns"], 1):
     box(f"Salida {number}", starts, (x, -z, .06), (.68, .68, .12), marker)
-box("Nivel de agua · referencia", scenery, (0, 0, -8.0), (37, 28, .10), water)
+box("Nivel de agua · referencia", scenery, (0, 0, -8.0), (37 * scale, 28 * scale, .10), water)
 for hand in (-1, 1):
     crane = box(f"Grúa · volumen {hand:+d}", scenery,
-                (hand * 11.7, 8.7, -.2), (3.4, 4.2, 11.9), guide)
+                (hand * 11.7 * scale, 8.7 * scale, -.2), (3.4, 4.2, 11.9), guide)
     crane.display_type = "WIRE"
 
 bpy.ops.object.select_all(action="DESELECT")

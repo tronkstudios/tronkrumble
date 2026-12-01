@@ -31,12 +31,14 @@ try {
     assert.match(await page.locator('#lobby-message').textContent(), /Supabase/);
     await page.locator('#room-close').click();
   }
-  await page.locator('[data-fighter="wartis"]').click();
+  await page.locator('[data-fighter="bur"]').click();
   await ready();
   const preview = await page.evaluate(() => window.rumbleInspect());
-  assert.equal(preview.selected, 'wartis');
+  assert.equal(preview.selected, 'bur');
   assert.equal(preview.models[0].skinned, 1);
   assert.ok(preview.models[0].clips.includes('land'));
+  assert.ok(preview.models[0].clips.includes('walk'));
+  await page.waitForFunction(() => window.rumbleInspect()?.models[0].activeClip === 'idle');
 
   for (const mode of ['survival','score']) {
     if (mode === 'score') {
@@ -55,13 +57,20 @@ try {
     const ids = await page.evaluate(() => window.rumbleInspect().fighters);
     assert.equal(new Set(ids).size, 8);
     if (mode === 'survival') {
-      assert.equal(ids[0], 'wartis');
+      assert.equal(ids[0], 'bur');
       await page.waitForFunction(() => window.rumbleInspect().tick >= 10);
+      await page.keyboard.down('d');
+      await page.waitForFunction(() => window.rumbleInspect().models[0].activeClip === 'walk');
+      await page.keyboard.down('Shift');
+      await page.waitForFunction(() => window.rumbleInspect().sprinting[0] &&
+        window.rumbleInspect().models[0].activeClip === 'run');
+      await page.keyboard.up('Shift');
+      await page.keyboard.up('d');
       await page.keyboard.press('Space');
       await page.waitForFunction(() => window.rumbleInspect().positions[0].y > 1.15);
     }
     if (output) await page.screenshot({path: output + '/' + mode + '.png'});
   }
   assert.deepEqual(errors, []);
-  console.log('Nueve retratos, selección de luchador, sala online y 8 participantes en cada modo en Dársena de Ámbar.');
+  console.log('Nueve retratos, selección de luchador, sala online y caminar y correr con Bur, y 8 participantes en los dos modos.');
 } finally { await browser.close(); }

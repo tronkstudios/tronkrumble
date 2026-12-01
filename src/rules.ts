@@ -3,7 +3,11 @@ export type Action = Attack | 'dodge' | 'parry' | 'hurt' | 'ko';
 export const roster = ['bronko', 'pico', 'rusty', 'bur', 'rexx', 'krakx', 'wartis', 'burgor', 'lornton'] as const;
 export type FighterId = typeof roster[number];
 export const STEP = 1 / 60;
-export const RADIUS = 8.5;
+export const ARENA_SCALE = 1.6;
+export const TURBINE_RADIUS = 8.5;
+export const RADIUS = TURBINE_RADIUS * ARENA_SCALE;
+export const WALK_MULTIPLIER = .49;
+export const SPRINT_MULTIPLIER = 1.28;
 export const MAX_HP = 100;
 export const BODY_HEIGHT = .94;
 
@@ -11,7 +15,7 @@ export const profiles: Record<FighterId, { label: string; speed: number; reach: 
   bronko: { label: 'Martillazo', speed: 5.2, reach: 1.02, rhythm: 1.08, force: 1.10 },
   pico: { label: 'Patada veloz', speed: 6.6, reach: 1.02, rhythm: .88, force: .89 },
   rusty: { label: 'Directo largo', speed: 5.7, reach: 1.15, rhythm: 1.05, force: .94 },
-  bur: { label: 'Barrido corto', speed: 5.6, reach: .95, rhythm: .91, force: 1.02 },
+  bur: { label: 'Patadas rápidas', speed: 5.6, reach: .95, rhythm: .91, force: 1.02 },
   rexx: { label: 'Gancho', speed: 6, reach: 1.03, rhythm: 1, force: 1 },
   krakx: { label: 'Codazo', speed: 5.8, reach: .90, rhythm: .94, force: 1.13 },
   wartis: { label: 'Patada zurda', speed: 6.3, reach: 1.05, rhythm: .94, force: .92 },

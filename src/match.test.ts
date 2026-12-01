@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { dock } from './arenas';
 import { Match, neutral, type MoveInput } from './match';
 import { attackSpec, BODY_HEIGHT, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT } from './rules';
 
@@ -110,13 +111,14 @@ test('the dock joins both wings while uncovered space beside the bridge eliminat
   const match = new Match(['bronko', 'pico'], 'survival', 'dock');
   try {
     const [walker, falling] = match.fighters;
-    walker.body.setTranslation({ x: 2.8, y: BODY_HEIGHT + .03, z: 1.15 }, true);
+    const seam = dock.bridge.width / 2;
+    walker.body.setTranslation({ x: seam - .65, y: BODY_HEIGHT + .03, z: 1.15 }, true);
     for (let i = 0; i < 35; i++) {
       match.step([{ ...neutral, x: 1 }, neutral]);
       assert.ok(walker.body.translation().y > .89, 'walk across the seam without falling');
     }
-    assert.ok(walker.body.translation().x > 4);
-    falling.body.setTranslation({ x: .3, y: BODY_HEIGHT + .03, z: 3.8 }, true);
+    assert.ok(walker.body.translation().x > seam + .25);
+    falling.body.setTranslation({ x: .3, y: BODY_HEIGHT + .03, z: dock.bridge.depth / 2 + 1.22 }, true);
     falling.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     for (let i = 0; i < 70 && match.result === undefined; i++) match.step([neutral, neutral]);
     assert.equal(falling.eliminated, 'fall');
@@ -138,5 +140,21 @@ test('Refriega awards a point to the last attacker and respawns the eliminated f
     assert.equal(target.eliminated, undefined);
     assert.equal(target.hp, 100);
     assert.equal(target.body.isEnabled(), true);
+  } finally { match.world.free(); }
+});
+
+test('sprint accelerates beyond walking and guard cancels it', () => {
+  const match = new Match(['bur', 'pico'], 'survival', 'dock');
+  try {
+    const [bur] = match.fighters;
+    bur.body.setTranslation({ x: 0, y: BODY_HEIGHT + .03, z: 0 }, true);
+    for (let i = 0; i < 20; i++) match.step([{ ...neutral, x: 1 }, neutral]);
+    const walk = bur.body.linvel().x;
+    assert.equal(bur.sprinting, false);
+    for (let i = 0; i < 20; i++) match.step([{ ...neutral, x: 1, sprint: true }, neutral]);
+    assert.ok(bur.body.linvel().x > walk * 1.5);
+    assert.equal(bur.sprinting, true);
+    match.step([{ ...neutral, x: 1, sprint: true, guard: true }, neutral]);
+    assert.equal(bur.sprinting, false);
   } finally { match.world.free(); }
 });

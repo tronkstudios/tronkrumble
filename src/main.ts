@@ -2,7 +2,7 @@ import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createArena } from './arena';
 import { arenas, type ArenaId } from './arenas';
-import { createDock } from './dock';
+import { createDock, disposeScenery, type ArenaScenery } from './dock';
 import { sound, toggleMute, unlock } from './audio';
 import { createEffects } from './effects';
 import { setupLobby } from './lobby';
@@ -43,28 +43,26 @@ async function boot() {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = .025;
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, far: 40 });
+  Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 15, bottom: -15, far: 40 });
   const bounce = new T.DirectionalLight(0xffad6a, 2.55);
   bounce.position.set(6, 4, -8);
   scene.add(sky, sun, bounce);
 
-  let scenery = createArena(scene);
-  let displayedArena: ArenaId = 'turbine';
+  let scenery: ArenaScenery = createArena(scene);
+  let displayedArena: ArenaId | undefined = 'turbine';
   function showArena(id: ArenaId) {
-    if (displayedArena === id) return;
-    scenery.root.removeFromParent();
-    const materials = new Set<T.Material>();
-    scenery.root.traverse(object => {
-      if (!(object instanceof T.Mesh) && !(object instanceof T.Points)) return;
-      object.geometry.dispose();
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
-    });
-    for (const material of materials) {
-      if (material instanceof T.MeshStandardMaterial) material.map?.dispose();
-      material.dispose();
-    }
-    scenery = id === 'dock' ? createDock(scene) : createArena(scene);
+    if (displayedArena === id) return scenery;
+    disposeScenery(scenery.root);
+    const next = id === 'dock' ? createDock(scene) : createArena(scene);
+    scenery = next;
     displayedArena = id;
+    void scenery.ready?.catch(error => {
+      if (scenery !== next) return;
+      displayedArena = undefined;
+      status.textContent = 'No se pudo cargar el arte de la arena. Vuelve a seleccionarla.';
+      console.error(error);
+    });
+    return scenery;
   }
   const effects = createEffects(scene, reducedMotion);
   const tracked = new T.Vector3(), target = new T.Vector3(), desired = new T.Vector3(), glove = new T.Vector3();
@@ -129,7 +127,7 @@ async function boot() {
   };
   updateArenaChoice();
   element('inspection').hidden = !inspection;
-  for (const name of ['idle', 'run', 'jump', 'land', 'block', 'parry', 'dodge', 'hurt', 'ko', 'jab', 'heavy']) {
+  for (const name of ['idle', 'walk', 'run', 'jump', 'land', 'block', 'parry', 'dodge', 'hurt', 'ko', 'jab', 'heavy']) {
     clip.add(new Option(name, name));
   }
   clip.onchange = () => { previewClip = clip.value; };
@@ -183,7 +181,7 @@ async function boot() {
   const keys = new Set<string>();
   const actions: Record<string, NonNullable<MoveInput['action']>> =
     { Space: 'jump', KeyJ: 'jab', KeyK: 'heavy', KeyL: 'dodge', KeyE: 'parry' };
-  const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', ...Object.keys(actions)]);
+  const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'ShiftLeft', 'ShiftRight', ...Object.keys(actions)]);
   let queued: MoveInput['action'];
   const active = () => match && match.result === undefined && (network || !bindings.open);
   addEventListener('keydown', event => {
@@ -201,7 +199,7 @@ async function boot() {
     const down = (key: string) => Number(keys.has(key));
     const action = queued;
     queued = undefined;
-    return { x: down('KeyD') - down('KeyA'), z: down('KeyS') - down('KeyW'), guard: keys.has('KeyQ'), action };
+    return { x: down('KeyD') - down('KeyA'), z: down('KeyS') - down('KeyW'), guard: keys.has('KeyQ'), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'), action };
   }
 
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
@@ -224,6 +222,8 @@ async function boot() {
     ++loadId;
     status.textContent = 'Preparando a los 8 luchadores…';
     try {
+      const stage = showArena(arena);
+      await stage.ready;
       const loaded = await Promise.all(ids.map(loadFighter));
       const connection = online ? await connectRound(online).catch(error => {
         loaded.forEach(model => model.skeleton.dispose());
@@ -235,7 +235,6 @@ async function boot() {
       roomCode = online?.code;
       seat = online?.you ?? 0;
       match = new Match(ids, gameMode, arena);
-      showArena(arena);
       showModels(loaded);
       previousPositions = match.fighters.map(f => f.body.translation());
       clearInput();
@@ -243,7 +242,7 @@ async function boot() {
       arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
       hud.hidden = help.hidden = false;
-      help.textContent = 'WASD mover · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+      help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
       callout.dataset.tone = '';
       callout.textContent = '¡A LUCHAR!';
       messageTime = .9;
@@ -430,7 +429,7 @@ async function boot() {
       const own = match.fighters[seat].body.translation();
       if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), match.arena === 'dock' ? .06 : .19);
       center.y = .76;
-      const pull = Math.min(7.5, spread * .94) + Math.max(0, 1.4 - camera.aspect) * 5;
+      const pull = Math.min(13.5, spread * .93) + Math.max(0, 1.4 - camera.aspect) * 5;
       const dockClearance = match.arena === 'dock' ? .9 : 0;
       desired.set(center.x * .64, 8.5 + pull * .72 + dockClearance * .52, center.z + 12.2 + pull + dockClearance);
       models.forEach((model, index) => {
@@ -522,9 +521,9 @@ async function boot() {
   if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips })),
+    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
-    moves: match?.fighters.map(f => f.move?.kind), fighters: match?.fighters.map(f => f.id),
+    moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
     mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
   }) });
 }

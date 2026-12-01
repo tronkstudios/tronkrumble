@@ -23,8 +23,16 @@ try {
     await page.screenshot({path: output + '/' + id + '.png'});
   }
   await page.locator('#bones').uncheck();
+  await page.locator('[data-fighter="bur"]').click();
+  await page.waitForFunction(() => window.rumbleInspect()?.ready && window.rumbleInspect().selected === 'bur');
+  for (const clip of ['idle', 'walk', 'run', 'jab', 'heavy']) {
+    await page.locator('#clip').selectOption(clip);
+    await page.waitForFunction(name => window.rumbleInspect()?.models[0]?.activeClip === name, clip);
+    await page.screenshot({path: output + '/bur-' + clip + '.png'});
+  }
+  await page.locator('#arena-select').selectOption('dock');
   await page.locator('#start').click();
-  await page.waitForFunction(() => window.rumbleInspect()?.fighters?.length === 8);
+  await page.waitForFunction(() => window.rumbleInspect()?.fighters?.length === 8 && window.rumbleInspect().arena === 'dock');
   await page.waitForTimeout(750);
   await page.screenshot({path: output + '/arena.png'});
 } finally {

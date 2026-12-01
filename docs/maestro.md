@@ -2,23 +2,28 @@
 
 ## En desarrollo · Dársena de Ámbar
 
-Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. Las fuentes de luz y grúas enmarcan la superficie jugable.
+Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. La escena se modeló en Blender con una cubierta de madera texturizada, grúas arriostradas, faroles, barcazas y una costa rocosa. El juego carga la escena como un GLB agrupado por materiales y dibuja el agua en Three.js.
 
-El selector muestra el mapa en 3D antes de la partida. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
+Ambas arenas crecieron un 60 % en sus dimensiones horizontales. La Dársena ocupa aproximadamente 30 × 17 unidades y La Turbina tiene 27,2 unidades de diámetro. El selector muestra el mapa en 3D antes de la partida. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
+
+Bur apoya ambos pies al estar quieto. Sus ataques básicos y fuertes son patadas con recuperación. Los nueve luchadores tienen ciclos distintos de caminar y correr. Mantener Mayús con dirección activa la carrera. La cadencia de la animación responde a la velocidad en la simulación.
 
 ### Flujo de arte para los mapas
 
 1. Ajusta la planta jugable con pruebas de Rapier. Para la Dársena, abre el [plano editable de Blender](../art/arenas/darsena-ambar.blend) con las plataformas, las ocho salidas y los volúmenes de referencia.
-2. Genera en Tripo piezas aisladas para ambientar el mapa. La primera tanda de la Dársena puede ser una grúa de madera y hierro, un farol de latón y un módulo de almacén. Mantén una paleta y una escala coherentes antes de generar variantes.
+2. Modela la ambientación en Blender. Tripo es una opción para generar piezas decorativas aisladas. Mantén una paleta y una escala coherentes entre piezas.
 3. En Blender, revisa escala, pivotes, UV y materiales y exporta cada pieza como GLB. Integra los GLB en Three.js y conserva las dimensiones del suelo en `src/arenas.ts`. Un elemento que pueda obstaculizar al jugador necesita su propio colisionador sencillo y una prueba.
 4. Comprueba la lectura del borde, la visibilidad de los ocho luchadores y el rendimiento desde la cámara real. Revisa los derechos de distribución de las piezas antes de incluirlas en Steam.
 
-Para regenerar el plano con las dimensiones del juego, ejecuta desde la raíz:
+La Dársena tiene una [fuente editable con todo su arte](../art/arenas/darsena-ambar-arte.blend) y un plano de colisiones separado. Para regenerarlos con las dimensiones del juego, ejecuta desde la raíz:
 
 ```sh
 npx tsx scripts/dock-layout.ts > dock-layout.json
-blender -b -P scripts/dock-blockout.py -- dock-layout.json art/arenas/darsena-ambar.blend
+blender -b --python-exit-code 1 -P scripts/dock-blockout.py -- dock-layout.json art/arenas/darsena-ambar.blend
+blender -b --python-exit-code 1 -P scripts/dock-art.py -- dock-layout.json art/arenas/darsena-ambar-arte.blend public/arenas/darsena-ambar.glb
 ```
+
+La prueba `blender -b --python-exit-code 1 -P scripts/check-bur.py` mide las suelas en la malla exportada durante reposo, marcha, carrera y recuperación de ambos ataques. Las pruebas de Rapier ejecutan ambos modos hasta el resultado con ocho luchadores en cada arena.
 
 
 ## Corte 0.6 · Plantel, modos y salas de ocho

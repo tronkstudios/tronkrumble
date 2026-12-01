@@ -1,9 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { arenaSupports, dock, dockFloors, dockSteering, type ArenaId } from './arenas';
-import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, STEP, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
+import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
 export type Point = { x: number; y: number; z: number };
-export type MoveInput = { x: number; z: number; guard: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
+export type MoveInput = { x: number; z: number; guard: boolean; sprint?: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
 export const neutral: MoveInput = { x: 0, z: 0, guard: false };
 type Effect = 'jab' | 'heavy' | 'block' | 'parry' | 'break' | 'dodge' | 'jump' | 'ko' | 'fall' | 'swing';
 type Elimination = 'ko' | 'fall';
@@ -16,6 +16,7 @@ export interface Fighter {
   angle: number;
   guard: boolean;
   grounded: boolean;
+  sprinting: boolean;
   eliminated?: Elimination;
   move?: Move;
   recoil: number;
@@ -62,7 +63,7 @@ export class Match {
       .setTranslation(point.x, point.y, point.z).lockRotations().setCcdEnabled(true));
     this.world.createCollider(RAPIER.ColliderDesc.capsule(.54, .40).setFriction(.13).setDensity(1), body);
     return { id, body, hp: MAX_HP, stamina: 100, angle: Math.atan2(-point.x, -point.z),
-      grounded: false, guard: false, recoil: 0, lockedUntil: 0, score: 0, respawnAt: 0, spawnShield: 0 };
+      grounded: false, guard: false, sprinting: false, recoil: 0, lockedUntil: 0, score: 0, respawnAt: 0, spawnShield: 0 };
   }
 
   private emit(kind: Effect, fighter: Fighter, angle = fighter.angle, attack?: Attack) {
@@ -79,6 +80,7 @@ export class Match {
     f.grounded = vel.y <= .2 && this.floors.some(floor => floor.castRay(ray, BODY_HEIGHT + .13, true) >= 0);
     const available = !f.move && this.tick >= f.lockedUntil;
     f.guard = available && input.guard && f.stamina >= 1;
+    f.sprinting = false;
     const aim = Math.atan2(target.x - pos.x, target.z - pos.z);
     const length = Math.hypot(input.x, input.z);
     const dx = length ? input.x / length : 0;
@@ -111,9 +113,11 @@ export class Match {
     if (!f.guard && !f.move) f.stamina = Math.min(100, f.stamina + .38);
     if (this.tick < f.recoil || (f.move?.kind === 'dodge' && this.tick - f.move.since < 14)) return;
     const moving = f.guard ? .34 : f.move ? .18 : 1;
+    f.sprinting = f.grounded && moving === 1 && length > .01 && Boolean(input.sprint);
+    const pace = f.sprinting || (!f.grounded && Boolean(input.sprint)) ? SPRINT_MULTIPLIER : WALK_MULTIPLIER;
     const air = f.grounded ? 1 : .22;
     const edge = !f.grounded && !arenaSupports(this.arena, pos.x, pos.z) ? .38 : 1;
-    const speed = profiles[f.id].speed * moving * edge;
+    const speed = profiles[f.id].speed * pace * moving * edge;
     const b = f.body.linvel();
     f.body.setLinvel({ x: b.x + (dx * speed - b.x) * .24 * air, y: b.y,
       z: b.z + (dz * speed - b.z) * .24 * air }, true);
@@ -196,7 +200,7 @@ export class Match {
       return { x: -b.x, z: -b.z, guard: false };
     }
     if (range > Math.min(1.86, 1.76 * profiles[f.id].reach)) {
-      return { ...(this.arena === 'dock' ? dockSteering(b, a) : { x, z }), guard: false };
+      return { ...(this.arena === 'dock' ? dockSteering(b, a) : { x, z }), guard: false, sprint: range > 3 };
     }
     if (this.tick < (this.botDecision[index] ?? index * 6) || f.move) return neutral;
     this.botDecision[index] = this.tick + 31 + (Math.floor(this.tick / 8 + index * 17) % 25);
@@ -213,7 +217,7 @@ export class Match {
     fighter.body.setTranslation(at, true);
     fighter.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     fighter.body.setEnabled(true);
-    Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, -at.z), guard: false, grounded: false,
+    Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, -at.z), guard: false, grounded: false, sprinting: false,
       eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + 40, respawnAt: 0, lastHit: undefined });
   }
 
@@ -236,7 +240,7 @@ export class Match {
       if (!reason) continue;
       f.eliminated = reason;
       f.move = { kind: 'ko', since: this.tick, ends: this.tick + 34 };
-      f.guard = false;
+      f.guard = f.sprinting = false;
       f.respawnAt = this.tick + 105;
       f.body.setEnabled(false);
       if (f.lastHit && this.tick - f.lastHit.tick < 240) this.fighters[f.lastHit.by].score++;

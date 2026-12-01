@@ -139,7 +139,7 @@ export async function connectRound(lobby: Lobby) {
       action ??= input.action;
       const now = performance.now();
       if (now - lastSend < 38 || !inputStream) return;
-      const changed = !lastInput || input.x !== lastInput.x || input.z !== lastInput.z || input.guard !== lastInput.guard;
+      const changed = !lastInput || input.x !== lastInput.x || input.z !== lastInput.z || input.guard !== lastInput.guard || input.sprint !== lastInput.sprint;
       if (!changed && !action && now - lastSend < 260) return;
       lastSend = now;
       lastInput = input;

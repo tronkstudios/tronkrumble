@@ -1,4 +1,4 @@
-import { RADIUS } from './rules';
+import { ARENA_SCALE, RADIUS } from './rules';
 
 export const arenas = {
   turbine: { name: 'La Turbina', description: 'Plataforma circular · borde abierto' },
@@ -7,16 +7,16 @@ export const arenas = {
 export type ArenaId = keyof typeof arenas;
 
 export const dock = {
-  bridge: { x: 0, width: 7.2, depth: 4.4 },
+  bridge: { x: 0, width: 7.2 * ARENA_SCALE, depth: 4.4 * ARENA_SCALE },
   wings: [
-    { x: -6.5, width: 5.8, depth: 10.8 },
-    { x: 6.5, width: 5.8, depth: 10.8 },
+    { x: -6.5 * ARENA_SCALE, width: 5.8 * ARENA_SCALE, depth: 10.8 * ARENA_SCALE },
+    { x: 6.5 * ARENA_SCALE, width: 5.8 * ARENA_SCALE, depth: 10.8 * ARENA_SCALE },
   ],
   thickness: .85,
   spawns: [
     [-7.2, 0], [-5.9, 3.2], [-5.9, -3.2], [-1.6, 0],
     [7.2, 0], [5.9, -3.2], [5.9, 3.2], [1.6, 0],
-  ],
+  ].map(([x, z]) => [x * ARENA_SCALE, z * ARENA_SCALE] as const),
 } as const;
 
 export const dockFloors = [...dock.wings, dock.bridge];
