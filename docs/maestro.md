@@ -1,5 +1,17 @@
 # TRONK RUMBLE · Documento maestro
 
+## Corte 0.5 · Identidad y movimiento · 1 de diciembre de 2026
+
+- Se rediseñaron el menú de selección, la ayuda de controles, el HUD y el panel de resultado. La paleta de cobre, ámbar y marrón oscuro se aplica a la interfaz, el cielo y los materiales de La Turbina. Las mallas estáticas de la arena se agrupan por material y configuración de sombras para reducir llamadas de dibujo.
+- La marca angular TRONK RUMBLE y su icono se generan desde `scripts/brand.py`. El PNG de Tronk Studios se conserva tal como figura en el material del estudio. Las fuentes Barlow y Barlow Condensed se sirven localmente bajo SIL OFL.
+- La apertura usa el modelo y rig originales de Bronko con un clip de Blender. El encuadre se acerca al guante, Web Audio dispara el golpe seguido de capas de cristal, y los fragmentos se dispersan desde su punto proyectado. La fractura abre el crédito «GAME BY» junto al logo azul de Tronk Studios. El acceso tiene opción de saltar y se adapta a la política de reproducción y a la preferencia de movimiento reducido.
+- Se retocaron los once clips de combate por luchador. Los objetivos de cinemática inversa guían tobillos y muñecas. La pelvis desplaza el peso y los ataques articulan anticipación, contacto y recuperación. El salto sigue la fase vertical de Rapier y el aterrizaje absorbe la caída. La presentación interpola posiciones y ajusta la cadencia del ciclo de carrera a la velocidad. En Bur se niveló el apoyo a partir de las suelas asimétricas de su malla. Los modelos y archivos fuente originales mantienen el manifiesto SHA-256 previo.
+- Los efectos aplican arcos de ataque, destellos direccionales, guardias hexagonales, polvo y brasas. Los sonidos de golpe combinan un pulso grave y ruido filtrado. Las pisadas y el aterrizaje siguen el movimiento de los luchadores.
+
+Las comprobaciones de este corte incluyen la compilación, las siete pruebas de reglas, la inspección de los clips en Chromium y la apertura con un motor de audio offline. Playwright comprueba que la muestra audible precede al crédito, que se puede saltar la intro y que los recursos de la pantalla inicial proceden de la compilación local.
+
+El corte sigue siendo Supervivencia local y contra la IA. La dirección artística y las pruebas de este hito se concentran en la animación, la presentación y los efectos. Las tareas online de Supabase siguen en la hoja de ruta de lanzamiento.
+
 ## Corte 0.4 · 1 de diciembre de 2026
 
 TRONK RUMBLE es un juego 3D de combate cuerpo a cuerpo de Tronk Studios. El primer corte jugable es un duelo de **Supervivencia** en **La Turbina**. Tiene una ronda, 100 PV por luchador y ninguna reaparición. El último luchador que siga en la arena y con vida gana. Una eliminación simultánea produce un empate.
@@ -42,6 +54,12 @@ La guardia reduce el empuje y consume resistencia. Un golpe que supera la resist
 - Playwright ejecutó el juego de producción en Chromium. Verificó los nueve skins y los diez clips por personaje. Completó un duelo local por expulsión, la revancha local por KO y el duelo contra la IA por expulsión tras recibir daño. Probó salto, esquiva, parry, reinicio de PV y retorno al menú.
 - Se revisaron las capturas del plantel con mallas y esqueletos superpuestos en movimiento. El salto produjo una señal Web Audio finita en renderizado offline. La evaluación de la mezcla con altavoces o auriculares sigue pendiente.
 - Se comprobó el manifiesto SHA-256 de los 25 archivos originales.
+
+## Distribución en Steam
+
+La compilación de Vite sirve como base común para Steam y navegador. Menús, intro, modelos, fuentes y sonidos de Supervivencia se sirven desde la propia compilación. El paquete de Steam necesitará un anfitrión de escritorio con WebGL 2 y un ejecutable que inicie el juego. La selección del anfitrión, la integración de Steamworks y el envío a SteamPipe quedan pendientes.
+
+La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, resolución y pantalla completa, audio con dispositivo real y rendimiento mínimo en Windows y Steam Deck si forma parte del soporte anunciado. La ficha y los materiales promocionales deben reflejar las prestaciones validadas. Antes de distribuir, revisa los derechos comerciales de los modelos y texturas originales y conserva los avisos de licencia de las fuentes y demás dependencias.
 
 ## Pendiente antes de lanzamiento
 

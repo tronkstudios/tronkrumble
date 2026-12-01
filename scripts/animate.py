@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 
 import bpy
-from mathutils import Quaternion, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 ROOT = Path(__file__).resolve().parents[1] / "public" / "models"
 OUT = ROOT / "animated"
@@ -14,7 +14,7 @@ ROSTER = {
     "bronko": ("overhead", "R", .30, .65, .95),
     "pico": ("kick", "R", .14, 1.10, 1.16),
     "rusty": ("straight", "L", .25, .79, 1.13),
-    "bur": ("sweep", "L", .39, .70, .83),
+    "bur": ("sweep", "L", .39, .55, .83),
     "rexx": ("hook", "R", .32, .91, 1.05),
     "krakx": ("elbow", "L", .42, .76, .93),
     "wartis": ("kick", "L", .21, 1.03, .91),
@@ -96,92 +96,278 @@ def bake(name, profile):
     rear = "L" if lead == "R" else "R"
     sign = 1 if lead == "L" else -1
 
+    hip = bones["hip"]
+    local_forward, local_up, local_left = (axis.inverted() @ v for v in (forward, up, left))
+    leg = sum((bones[side+"thigh"].bone.head_local - bones[side+"foot"].bone.head_local).length
+              for side in ("L", "R")) / 2
+    inverse_axes = {key: (axis @ bone.bone.matrix_local.to_quaternion()).inverted()
+                    for key, bone in bones.items()}
+
+    # Bur's bind pose has asymmetric soles. Measure the skinned mesh to level his runway contacts.
+    sole_offsets = {"L": 0.0, "R": 0.0}
+    if name == "bur":
+        sole_heights = {}
+        for side in sole_offsets:
+            foot = bones[side+"foot"].bone
+            joint_names = {foot.name, *(joint.name for joint in foot.children_recursive)}
+            heights = []
+            for mesh in meshes:
+                groups = {group.index for group in mesh.vertex_groups if group.name in joint_names}
+                relative = rig.matrix_world.inverted() @ mesh.matrix_world
+                for vertex in mesh.data.vertices:
+                    if sum(link.weight for link in vertex.groups if link.group in groups) >= .5:
+                        heights.append(local_up.dot(relative @ vertex.co))
+            if heights:
+                sole_heights[side] = min(heights)
+        if len(sole_heights) == 2:
+            plane = min(sole_heights.values())
+            sole_offsets = {side: (plane-height)/leg for side,height in sole_heights.items()}
+
+    def ease(t):
+        t = min(1, max(0, t))
+        return t * t * (3 - 2 * t)
+
+    def envelope(t, rise, hold, end):
+        return ease(t / rise) if t < rise else 1 - ease((t - hold) / (end - hold))
+
     def pose(kind, t):
         wave = math.sin(math.tau * t)
         pulse = math.sin(math.pi * t)
-        # Angles are expressed in anatomical axes, then converted to each original bone basis.
-        angles = {"chest": [.04, 0, sign * .10], "head": [-.03, 0, -sign * .06]}
+        angles = {"chest": [.09, 0, sign * .15], "head": [-.055, 0, -sign * .14]}
         for side, s in (("L", 1), ("R", -1)):
-            angles[side+"arm"] = [.15, -s * (.66 - width * .36), 0]
-            angles[side+"fore"] = [.47, 0, s * .12]
-            angles[side+"thigh"] = [.04, s * width * .25, 0]
-            angles[side+"shin"] = [-.07, 0, 0]
+            angles[side+"thigh"] = [.06, s * width * .25, 0]
+            angles[side+"shin"] = [-.12, 0, 0]
+        shift, drop, sway = .07, .065, sign * .025
+        ankles = {side: ((.17 if side == lead else -.15) * (.8 + width), 0.0, 0.0)
+                  for side in ("L", "R")}
         if kind == "idle":
-            angles["chest"][0] += .045 * wave
-            angles[lead+"fore"][0] += .09 * wave
+            drop += .009 * wave
+            sway += .012 * wave
+            angles["chest"][0] += .022 * wave
         elif kind == "run":
-            for side, s in (("L", 1), ("R", -1)):
-                swing = s * wave * stride
-                angles[side+"thigh"][0] += .52 * swing
-                angles[side+"shin"][0] -= .52 * max(0, -swing)
-                angles[side+"arm"][0] -= .35 * swing
-            angles["chest"] = [.13, 0, .13 * wave]
+            shift, drop, sway = .10, .145 + .043 * math.cos(2 * math.tau * t), .043 * wave
+            if name == 'bur':
+                drop += .085
+            angles["hip"] = [0, -.044 * wave, -.16 * wave]
+            angles["chest"] = [.22, .06 * wave, .17 * wave]
+            for side, side_phase in (("L", 0), ("R", .5)):
+                phase = (t + side_phase) % 1
+                travel = .53 * stride
+                if phase < .51:
+                    ankle, lift, toe_roll = travel * (1 - 2 * phase / .51), 0, -.19 * ease((phase-.33)/.18)
+                else:
+                    progress = (phase-.51)/.49
+                    ankle = travel * (2 * ease(progress) - 1)
+                    lift = .28 * math.sin(math.pi * progress) ** 1.35
+                    toe_roll = -.24 * math.cos(math.pi * progress)
+                ankles[side] = (ankle, lift + sole_offsets[side], toe_roll)
         elif kind == "jump":
-            angles[lead+"thigh"][0] += .64 * pulse
-            angles[rear+"shin"][0] -= .53 * pulse
-            angles[lead+"arm"][0] += .46 * pulse
+            tuck = envelope(t, .35, .59, 1)
+            drop = 0
+            angles["chest"][0] += .22 * tuck
+            angles[lead+"thigh"][0] += .91 * tuck
+            angles[lead+"shin"][0] -= .67 * tuck
+            angles[rear+"thigh"][0] -= .45 * tuck
+            angles[rear+"shin"][0] -= .96 * tuck
+        elif kind == "land":
+            load = envelope(t, .22, .31, .87)
+            drop += .17 * load
+            shift += .09 * load
+            angles["chest"][0] += .37 * load
+            angles["head"][0] -= .20 * load
         elif kind in ("block", "parry"):
-            strength = 1 if kind == "block" else pulse
-            for side in ("L", "R"):
-                angles[side+"arm"][0] += .39 * strength
-                angles[side+"fore"][0] += .67 * strength
+            strength = 1 if kind == "block" else envelope(t, .21, .29, .92)
+            drop += .079 * strength
+            shift += .035 * strength
             if kind == "parry":
-                angles[lead+"arm"][2] += sign * .54 * strength
-                angles["chest"][2] += sign * .41 * strength
+                angles["chest"][2] += sign * .32 * strength
         elif kind in ("dodge", "hurt", "ko"):
-            angles["hip"] = [(-.23 if kind != "dodge" else .23) * pulse, .26 * pulse, 0]
-            angles["chest"][0] += (-.47 if kind != "dodge" else .45) * pulse
-            angles[lead+"thigh"][0] += .40 * pulse
-            angles[rear+"shin"][0] -= .51 * pulse
+            load = envelope(t, .22, .43, .95)
+            drop += .20 * load
+            shift += (.13 if kind == "dodge" else -.18) * load
+            angles["hip"] = [0, .28 * load, sign * .20 * load]
+            angles["chest"][0] += (.52 if kind == "dodge" else -.50) * load
             if kind == "ko":
-                angles["hip"] = [-1.22 * t, .2 * t, 0]
-        elif kind in ("jab", "heavy"):
-            heavy = kind == "heavy"
-            windup = max(0, math.sin(math.pi * t / .32)) if t < .32 else 0
-            hit = max(0, 1 - abs(t - .46) / (.47 if heavy else .33)) * reach
-            angles["chest"] = [.17 * hit, 0, sign * (.65 * hit - .49 * windup)]
-            arm, fore = angles[lead+"arm"], angles[lead+"fore"]
-            if style == "kick":
-                angles[lead+"thigh"][0] += (1.36 if heavy else .93) * hit
-                angles[lead+"shin"][0] -= .65 * windup
-                angles[rear+"arm"][0] += .45 * hit
-                angles["chest"][0] -= .41 * hit
-            elif style == "overhead" and heavy:
-                arm[0] += 1.16 * windup + .87 * hit
-                fore[0] += .62 * windup - .24 * hit
-            elif style in ("hook", "sweep", "elbow"):
-                arm[2] += sign * (.68 * hit - .65 * windup)
-                arm[0] += .40 * hit
-                fore[0] += (.84 if style == "elbow" else .52) * hit
-            else:
-                arm[0] += .79 * hit - .32 * windup
-                fore[0] -= .39 * hit
-                if style == "double" and heavy:
-                    angles[rear+"arm"][0] += .72 * hit
-            angles[rear+"shin"][0] -= .21 * windup
-        return angles
+                fall = ease(t / .88)
+                drop = min(.79, .84 * fall)
+                shift = -.35 * fall
+                angles["hip"] = [-1.40 * fall, .29 * fall, -.08 * fall]
+                angles[lead+"thigh"][0] = .42 * fall
+                angles[rear+"shin"][0] = -.45 * fall
+        elif kind in ("jab", "heavy", "intro"):
+            heavy = kind != "jab"
+            impact = .44 if heavy else .41
+            windup = envelope(t, impact - .17, impact - .13, impact)
+            hit = envelope(t, impact, impact + (.03 if heavy else .012), .96) * reach
+            follow = envelope(max(0, t-impact), .14, .20, .52) if heavy else .22 * hit
+            drop += .12 * windup - .032 * hit + .05 * follow
+            shift += -.16 * windup + .26 * hit
+            sway += sign * (-.09 * windup + .075 * hit)
+            angles["hip"] = [.06 * hit, 0, sign * (.26 * hit - .35 * windup)]
+            angles["chest"] = [.13 + .18 * hit, -sign * .12 * hit, sign * (.53 * hit - .42 * windup)]
+            angles["head"] = [-.05 - .17 * hit, 0, -sign * (.51 * hit - .42 * windup)]
+            if style == "kick" and kind != "intro":
+                angles[lead+"thigh"][0] += (1.49 if heavy else 1.10) * hit + .46 * windup
+                angles[lead+"shin"][0] -= 1.08 * windup + .26 * hit
+                angles["chest"][0] -= .46 * hit
+                shift -= .20 * hit
+            rear_ankle, _, _ = ankles[rear]
+            ankles[rear] = (rear_ankle, 0, -.31 * hit)
+            if kind == "intro":
+                advance = ease((t-.22)/.23) * (1 - ease((t-.68)/.29))
+                lead_ankle, _, _ = ankles[lead]
+                ankles[lead] = (lead_ankle + .34 * advance,
+                                .108 * math.sin(math.pi * advance), .06 * advance)
+        return angles, Vector((shift, drop, sway)), ankles
 
-    durations = {"idle": 48, "run": 24, "jump": 24, "block": 12, "parry": 18,
+    def arm_target(kind, t, side):
+        front, down, lateral = .50, -.53, .225
+        if side == lead:
+            front += .075
+            down += .075
+        if kind == "run":
+            phase = (t + (0 if side == "L" else .5)) % 1
+            front -= .36 * math.cos(math.tau * phase)
+            down -= .11 * math.sin(math.tau * phase)
+            lateral += .01
+        elif kind == "jump":
+            bent = envelope(t, .35, .59, 1)
+            front += (.23 if side == lead else -.24) * bent
+            down += .39 * bent
+            lateral += .14 * bent
+        elif kind in ("block", "parry"):
+            strength = 1 if kind == "block" else envelope(t, .21, .29, .92)
+            front += .21 * strength
+            down += .53 * strength
+            lateral -= .24 * strength
+            if kind == "parry" and side == lead:
+                front += .06 * strength
+                lateral -= .35 * strength
+        elif kind == "land":
+            load = envelope(t, .22, .31, .87)
+            lateral += .39 * load
+            front -= .20 * load
+        elif kind in ("dodge", "hurt", "ko"):
+            load = envelope(t, .24, .45, .90) if kind != "ko" else ease(t/.82)
+            front -= .47 * load
+            down += .28 * load
+            lateral += .48 * load
+        elif kind in ("jab", "heavy", "intro"):
+            impact = .41 if kind == "jab" else .44
+            chamber = envelope(t, impact - .17, impact - .13, impact)
+            hit = envelope(t, impact, impact+.024, .97)
+            if style == "kick" and kind != "intro":
+                lateral += (.49 if side == lead else .23) * hit
+                down += .32 * hit
+                front -= .28 * hit
+            elif side == lead or (style == "double" and kind == "heavy"):
+                front += (.42 * hit - .43 * chamber) * reach
+                down += .43 * hit + .13 * chamber
+                lateral += .12 * chamber - .27 * hit
+                if kind == "intro":
+                    down += .13 * hit
+                    front += .17 * hit
+                elif style == "overhead" and kind == "heavy":
+                    down += .99 * chamber - .14 * hit
+                elif style in ("hook", "sweep", "elbow"):
+                    lateral -= (.44 if style == "elbow" else .30) * hit
+                    front -= (.48 if style == "elbow" else .26) * hit
+            else:
+                down += .40 * hit
+                lateral -= .21 * hit
+        return front, down, lateral
+
+    def chain_pose(first, mid, last, goal, bend, final_orientation=None):
+        cache = {}
+
+        def base_matrix(bone):
+            if bone.parent is None:
+                return bone.bone.matrix_local
+            return matrix(bone.parent) @ bone.parent.bone.matrix_local.inverted() @ bone.bone.matrix_local
+
+        def matrix(bone):
+            if bone.name not in cache:
+                cache[bone.name] = base_matrix(bone) @ bone.matrix_basis
+            return cache[bone.name]
+
+        def aim(bone, child, at):
+            current = matrix(bone)
+            origin = current.translation
+            end = current @ (bone.bone.matrix_local.inverted() @ child.bone.head_local)
+            delta = (end - origin).rotation_difference(at - origin)
+            rotation = Matrix.Translation(origin) @ delta.to_matrix().to_4x4() @ Matrix.Translation(-origin)
+            bone.rotation_quaternion = (base_matrix(bone).inverted() @ rotation @ current).to_quaternion()
+            cache.pop(bone.name, None)
+
+        origin = matrix(first).translation
+        ab = (mid.bone.head_local - first.bone.head_local).length
+        bc = (last.bone.head_local - mid.bone.head_local).length
+        target = goal(origin, ab + bc)
+        direction = (target - origin).normalized()
+        distance = min((target - origin).length, (ab + bc) * .992)
+        distance = max(distance, abs(ab - bc) + (ab + bc) * .004)
+        target = origin + distance * direction
+        pole = (bend - direction * direction.dot(bend)).normalized()
+        along = (ab*ab + distance*distance - bc*bc) / (2 * distance)
+        joint = origin + direction * along + pole * math.sqrt(max(0, ab*ab - along*along))
+        aim(first, mid, joint)
+        aim(mid, last, target)
+        if final_orientation is not None:
+            last.rotation_quaternion = base_matrix(last).to_quaternion().inverted() @ final_orientation
+
+    def leg_pose(side, stride, lift, roll):
+        thigh, shin, foot = (bones[side+k] for k in ("thigh", "shin", "foot"))
+        target = foot.bone.head_local + leg * (local_forward * stride + local_up * lift)
+        alignment = Quaternion(local_left, roll) @ foot.bone.matrix_local.to_quaternion()
+        chain_pose(thigh, shin, foot, lambda _root, _length: target, local_forward, alignment)
+
+    def arm_pose(kind, t, side):
+        upper, fore, hand = (bones[side+k] for k in ("arm", "fore", "hand"))
+        direction = 1 if side == "L" else -1
+        front, down, lateral = arm_target(kind, t, side)
+        outward = local_left * direction
+        bend = outward * (.88 if style == "elbow" and side == lead else .50) - local_up * .83 - local_forward * .21
+        goal = local_forward * front + local_up * down + outward * lateral
+        # The pole gives the elbow its silhouette. Keep a small roll from the underlying pose.
+        upper.rotation_quaternion = Quaternion(inverse_axes[side+"arm"] @ forward, direction * -.09)
+        fore.rotation_quaternion = Quaternion()
+        chain_pose(upper, fore, hand, lambda root, length: root + length * goal, bend)
+
+    durations = {"idle": 76, "run": 24, "jump": 24, "land": 13, "block": 20, "parry": 18,
                  "dodge": 15, "hurt": 12, "ko": 24, "jab": 24, "heavy": 30}
+    if name == "bronko":
+        durations["intro"] = 36
     data = rig.animation_data_create()
     for kind, duration in durations.items():
         action = bpy.data.actions.new(kind)
         data.action = action
-        for frame in sorted(set(range(1, duration+2, 3)) | {duration+1, 1 + round(duration*.46)}):
-            offsets = pose(kind, (frame-1)/duration)
+        for frame in sorted(set(range(1, duration+2, 2)) | {duration+1, 1 + round(duration*.44)}):
+            t = (frame-1)/duration
+            offsets, body, ankles = pose(kind, t)
             for key, bone in bones.items():
-                inverse = (axis @ bone.bone.matrix_local.to_quaternion()).inverted()
+                inverse = inverse_axes[key]
                 x, y, z = offsets.get(key, (0, 0, 0))
                 bone.rotation_mode = "QUATERNION"
                 bone.rotation_quaternion = (Quaternion(inverse @ up, z)
                                             @ Quaternion(inverse @ forward, y)
                                             @ Quaternion(inverse @ left, x))
+            hip.location = leg * (hip.bone.matrix_local.to_quaternion().inverted()
+                                  @ (local_forward * body.x - local_up * body.y + local_left * body.z))
+            if kind not in ("jump", "ko"):
+                for side, ankle in ankles.items():
+                    if not (style == "kick" and kind in ("jab", "heavy") and side == lead and .06 < t < .97):
+                        leg_pose(side, *ankle)
+            for side in ("L", "R"):
+                arm_pose(kind, t, side)
+            for bone in bones.values():
                 bone.keyframe_insert("rotation_quaternion", frame=frame, group=bone.name)
+            hip.keyframe_insert("location", frame=frame, group=hip.name)
         data.action = None
         track = data.nla_tracks.new()
         track.name = kind
         track.strips.new(kind, 1, action)
         track.mute = True
+    hip.location = Vector()
     for bone in bones.values():
         bone.rotation_quaternion = Quaternion()
     for track in data.nla_tracks:

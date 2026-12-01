@@ -27,9 +27,11 @@ try {
     const [model] = await page.evaluate(() => window.rumbleInspect().models);
     assert.ok(model.bones >= minimumBones[index], id + ' is missing bones');
     assert.equal(model.skinned, 1, id);
-    assert.deepEqual([...model.clips].sort(), ['block', 'dodge', 'heavy', 'hurt', 'idle', 'jab', 'jump', 'ko', 'parry', 'run']);
+    const expected = ['block', 'dodge', 'heavy', 'hurt', 'idle', 'jab', 'jump', 'ko', 'land', 'parry', 'run'];
+    if (id === 'bronko') expected.push('intro');
+    assert.deepEqual([...model.clips].sort(), expected.sort());
   }
-  console.log('Nueve modelos con skin y diez clips por modelo');
+  console.log('Nueve modelos con skin y once clips de combate por modelo');
 
   await page.locator('#player').selectOption('bronko');
   await page.locator('#mode').selectOption('local');

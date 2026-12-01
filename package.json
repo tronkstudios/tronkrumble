@@ -1,6 +1,6 @@
 {
   "name": "tronk-rumble",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "tsx --test src/rules.test.ts src/match.test.ts",
     "capture": "node scripts/capture.mjs",
-    "test:browser": "node scripts/survival.mjs",
+    "test:browser": "node scripts/opening.mjs && node scripts/survival.mjs",
     "bake": "blender -b --python-exit-code 1 -P scripts/animate.py",
     "preview": "vite preview"
   },

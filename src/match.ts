@@ -25,7 +25,7 @@ export class Match {
   readonly world = new RAPIER.World({ x: 0, y: -23, z: 0 });
   readonly floor: RAPIER.Collider;
   readonly fighters: [Fighter, Fighter];
-  readonly events: { kind: Effect; point: Point }[] = [];
+  readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack }[] = [];
   tick = 0;
   result: number | null | undefined;
   private botDecision = 0;
@@ -45,8 +45,8 @@ export class Match {
       grounded: false, guard: false, recoil: 0, lockedUntil: 0 };
   }
 
-  private emit(kind: Effect, fighter: Fighter) {
-    this.events.push({ kind, point: fighter.body.translation() });
+  private emit(kind: Effect, fighter: Fighter, angle = fighter.angle, attack?: Attack) {
+    this.events.push({ kind, point: fighter.body.translation(), angle, attack });
   }
 
   private prepare(f: Fighter, rival: Fighter, input: MoveInput) {
@@ -105,7 +105,7 @@ export class Match {
     if (!move || f.eliminated || other.eliminated || (move.kind !== 'jab' && move.kind !== 'heavy')) return;
     const age = this.tick - move.since;
     const spec = attackSpec(move.kind, f.id);
-    if (age === spec.active) this.emit('swing', f);
+    if (age === spec.active) this.emit('swing', f, f.angle, move.kind);
     if (move.landed || age < spec.active || age >= spec.end) return;
     const x = f.body.translation(), y = other.body.translation();
     const dx = y.x - x.x, dz = y.z - x.z;
@@ -124,14 +124,14 @@ export class Match {
     if (outcome === 'parry') {
       f.move = { kind: 'hurt', since: this.tick, ends: this.tick + 31 };
       f.lockedUntil = this.tick + 31;
-      this.emit('parry', other);
+      this.emit('parry', other, f.angle, move);
       return;
     }
     const blocked = outcome === 'block';
     if (blocked) other.stamina = Math.max(0, other.stamina - (move === 'heavy' ? 34 : 18));
     if (outcome === 'break') other.stamina = 0;
     other.hp = Math.max(0, other.hp - (blocked ? 0 : spec.damage));
-    this.emit(outcome === 'hit' ? move : outcome, other);
+    this.emit(outcome === 'hit' ? move : outcome, other, f.angle, move);
     const force = spec.force * (blocked ? .23 : 1 + (100 - other.hp) / 135);
     const fallbackX = Math.sin(f.angle), fallbackZ = Math.cos(f.angle);
     other.body.setLinvel({ x: (distance ? dx / distance : fallbackX) * force,

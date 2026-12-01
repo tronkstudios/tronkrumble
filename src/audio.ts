@@ -1,65 +1,116 @@
 import type { Match } from './match';
-type Cue = Match['events'][number]['kind'];
+
+type Cue = Match['events'][number]['kind'] | 'step' | 'land';
+type Voice = {
+  body: [from: number, to: number, duration: number, gain: number];
+  noise: [frequency: number, duration: number, gain: number, q: number];
+};
+
+const cues: Record<Cue, Voice> = {
+  jab: { body: [124, 54, .086, .40], noise: [1000, .060, .49, .85] },
+  heavy: { body: [113, 37, .168, .66], noise: [670, .116, .71, .72] },
+  block: { body: [460, 315, .093, .25], noise: [1930, .086, .37, 2.8] },
+  parry: { body: [930, 671, .139, .25], noise: [3400, .140, .34, 3.5] },
+  break: { body: [182, 47, .174, .54], noise: [1600, .122, .66, 1.6] },
+  dodge: { body: [152, 81, .087, .055], noise: [645, .123, .34, .68] },
+  jump: { body: [142, 82, .091, .12], noise: [850, .086, .20, .92] },
+  ko: { body: [92, 33, .244, .62], noise: [510, .153, .44, .75] },
+  fall: { body: [226, 73, .275, .15], noise: [450, .255, .16, 1.1] },
+  swing: { body: [138, 82, .055, .025], noise: [880, .078, .22, .61] },
+  step: { body: [96, 58, .048, .090], noise: [680, .053, .11, .77] },
+  land: { body: [118, 45, .083, .26], noise: [760, .069, .24, .81] },
+};
 let context: AudioContext | undefined;
 let master: GainNode;
 let noise: AudioBuffer;
 let muted = false;
 
-export function unlock() {
-  if (!context) {
-    context = new AudioContext();
-    master = context.createGain();
-    master.gain.value = muted ? 0 : .48;
-    master.connect(context.createDynamicsCompressor()).connect(context.destination);
-    noise = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
-    const wave = noise.getChannelData(0);
-    for (let i = 0; i < wave.length; i++) wave[i] = Math.random() * 2 - 1;
+export async function unlock() {
+  if (!('AudioContext' in window)) return false;
+  try {
+    if (!context) {
+      context = new AudioContext();
+      master = context.createGain();
+      master.gain.value = muted ? 0 : .49;
+      const compressor = context.createDynamicsCompressor();
+      compressor.threshold.value = -15;
+      compressor.ratio.value = 6;
+      master.connect(compressor).connect(context.destination);
+      noise = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    await context.resume();
+    return context.state === 'running';
+  } catch {
+    return false;
   }
-  void context.resume().catch(() => undefined);
 }
 
 export function toggleMute() {
   muted = !muted;
-  if (context) master.gain.setTargetAtTime(muted ? 0 : .48, context.currentTime, .02);
+  if (context) master.gain.setTargetAtTime(muted ? 0 : .49, context.currentTime, .02);
   return muted;
 }
 
-const cues: Record<Cue, [number, number, number, number]> = {
-  jab: [150, 61, .14, 900], heavy: [103, 37, .25, 490], block: [720, 306, .16, 1700],
-  parry: [960, 1460, .30, 3000], break: [260, 74, .29, 1300], dodge: [190, 310, .16, 540],
-  jump: [186, 420, .18, 430], ko: [125, 45, .34, 560], fall: [510, 93, .38, 310], swing: [160, 240, .09, 770],
-};
+function tone(c: AudioContext, output: AudioNode, at: number, [from, to, duration, volume]: Voice['body']) {
+  const pulse = c.createOscillator(), amp = c.createGain();
+  pulse.frequency.setValueAtTime(from, at);
+  pulse.frequency.exponentialRampToValueAtTime(to, at + duration);
+  amp.gain.setValueAtTime(.001, at);
+  amp.gain.linearRampToValueAtTime(volume, at + .004);
+  amp.gain.exponentialRampToValueAtTime(.001, at + duration);
+  pulse.connect(amp).connect(output);
+  pulse.start(at);
+  pulse.stop(at + duration);
+  return pulse;
+}
+
+function grain(c: AudioContext, output: AudioNode, at: number, [frequency, duration, volume, q]: Voice['noise']) {
+  const burst = c.createBufferSource(), filter = c.createBiquadFilter(), amp = c.createGain();
+  burst.buffer = noise;
+  filter.type = 'bandpass';
+  filter.Q.value = q;
+  filter.frequency.setValueAtTime(frequency, at);
+  filter.frequency.exponentialRampToValueAtTime(frequency * .55, at + duration);
+  amp.gain.setValueAtTime(.001, at);
+  amp.gain.linearRampToValueAtTime(volume, at + .005);
+  amp.gain.exponentialRampToValueAtTime(.001, at + duration);
+  burst.connect(filter).connect(amp).connect(output);
+  burst.start(at, Math.random() * .15, duration);
+  return burst;
+}
+
+function pan(c: AudioContext, amount: number) {
+  const panner = c.createStereoPanner();
+  panner.pan.value = amount;
+  panner.connect(master);
+  return panner;
+}
 
 export function sound(kind: Cue, x: number) {
   if (!context || context.state !== 'running' || muted) return;
-  const [from, to, length, cutoff] = cues[kind];
-  const t = context.currentTime;
-  const pan = context.createStereoPanner();
-  pan.pan.value = Math.max(-.7, Math.min(.7, x / 10));
-  pan.connect(master);
-  const oscillator = context.createOscillator();
-  oscillator.type = kind === 'parry' || kind === 'block' ? 'triangle' : 'sine';
-  oscillator.frequency.setValueAtTime(from, t);
-  oscillator.frequency.exponentialRampToValueAtTime(to, t + length);
-  const tone = context.createGain();
-  tone.gain.setValueAtTime(.001, t);
-  tone.gain.exponentialRampToValueAtTime(kind === 'swing' ? .06 : .34, t + .009);
-  tone.gain.exponentialRampToValueAtTime(.001, t + length);
-  oscillator.connect(tone).connect(pan);
-  oscillator.start(t);
-  oscillator.stop(t + length);
+  const { body, noise } = cues[kind];
+  const panner = pan(context, Math.max(-.7, Math.min(.7, x / 10)));
+  const at = context.currentTime;
+  const pulse = tone(context, panner, at, body);
+  const texture = grain(context, panner, at, noise);
+  if (kind === 'parry') {
+    const overtone = tone(context, panner, at + .006, [1450, 1150, .171, .115]);
+    overtone.onended = () => panner.disconnect();
+  } else (body[2] > noise[1] ? pulse : texture).onended = () => panner.disconnect();
+}
 
-  const source = context.createBufferSource();
-  const filter = context.createBiquadFilter();
-  const envelope = context.createGain();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(cutoff, t);
-  filter.frequency.exponentialRampToValueAtTime(cutoff * .55, t + length);
-  envelope.gain.setValueAtTime(.25, t);
-  envelope.gain.exponentialRampToValueAtTime(.001, t + length);
-  source.buffer = noise;
-  source.connect(filter).connect(envelope).connect(pan);
-  source.start(t);
-  source.stop(t + length);
-  source.onended = () => pan.disconnect();
+export function punchScreen() {
+  if (!context || context.state !== 'running' || muted) return;
+  const t = context.currentTime;
+  tone(context, master, t, [118, 39, .18, .82]);
+  const marks: [number, Voice['noise']][] = [
+    [0, [630, .105, .68, .65]], [.005, [1760, .058, .26, .65]], [.022, [4900, .094, .42, 2.1]],
+    [.055, [6700, .11, .26, 2.1]], [.092, [3650, .14, .16, 2.1]], [.152, [5400, .13, .10, 2.1]],
+  ];
+  for (const [delay, voice] of marks) {
+    const spread = pan(context, delay ? Math.sin(delay * 94) * .55 : 0);
+    grain(context, spread, t + delay, voice).onended = () => spread.disconnect();
+  }
 }

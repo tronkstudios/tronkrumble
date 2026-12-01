@@ -8,3 +8,8 @@
 ## Progreso del 1 de diciembre de 2026
 
 Base 0.3 importada a Git. Se añadieron exportaciones Blender con diez clips para cada luchador, simulación de Supervivencia a 60 Hz, La Turbina, una cámara de combate adaptativa, efectos reutilizables y audio Web Audio. La ronda admite IA y dos jugadores locales. El documento maestro registra la validación y las funciones pendientes.
+
+
+## Pulido visual 0.5 del 1 de diciembre de 2026
+
+Las exportaciones de Blender incorporan apoyo de pies mediante cinemática inversa, guardias con objetivos para manos, desplazamiento de pelvis, recuperación y un clip de aterrizaje. Bronko tiene un clip separado para la intro. El módulo de presentación sincroniza los clips con el combate y el audio de las pisadas. La interfaz incluye el nuevo logo del juego, el crédito con el logo original de Tronk Studios y los menús y HUD cálidos. Verifica la secuencia del impacto, la opción de saltar y el retorno al menú con `npm run test:browser`.
