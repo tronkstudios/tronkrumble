@@ -23,10 +23,9 @@
       <section id="menu" aria-labelledby="title">
         <div class="menu-brand">
           <h1 id="title"><img src="%BASE_URL%brand/rumble.png" alt="TRONK RUMBLE"></h1>
-          <p>Combate en arena <span></span> 8 luchadores</p>
         </div>
         <div class="setup roster-setup">
-          <div class="setup-top"><h2>Elige tu luchador</h2><span class="slash-mark" aria-hidden="true"></span></div>
+          <div class="setup-top"><h2>Elige tu luchador</h2></div>
           <div id="roster" role="group" aria-label="Luchadores"></div>
           <p id="status" role="status">Cargando luchador…</p>
         </div>
@@ -35,7 +34,13 @@
           <label>Clip <select id="clip"></select></label>
         </div>
         <section id="queue" class="setup" aria-labelledby="queue-title">
-          <div class="queue-fighter"><div><p>Tu luchador</p><strong id="chosen"></strong></div><span id="style-a"></span></div>
+          <div class="queue-fighter">
+            <div class="current-fighter">
+              <span id="chosen-portrait" class="portrait-frame" data-portrait="bronko"><img src="%BASE_URL%portraits/bronko.webp" width="384" height="416" alt=""></span>
+              <div><p>Tu luchador</p><strong id="chosen"></strong></div>
+            </div>
+            <span id="style-a"></span>
+          </div>
           <fieldset id="modes">
             <legend id="queue-title">Modo de juego</legend>
             <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
@@ -58,8 +63,13 @@
       </aside>
 
       <section id="hud" hidden aria-label="Estado de la partida">
-        <div class="round"><span id="round-mode">Supervivencia</span><span id="clock">00:00</span><span id="round-info"></span></div><p id="round-arena"></p>
-        <div id="hud-roster"></div>
+        <div class="round">
+          <span id="round-mode">Supervivencia</span>
+          <div><time id="clock">00:00</time><p id="round-arena"></p></div>
+          <span id="round-info"></span>
+        </div>
+        <div id="hud-roster" role="group" aria-label="Rivales"></div>
+        <div id="hud-self" role="group" aria-label="Tu luchador"></div>
       </section>
       <div id="callout" aria-hidden="true"></div>
       <p id="help" hidden></p>

@@ -20,7 +20,9 @@ try {
   await ready();
   const portraits = page.locator('.fighter-card img');
   assert.equal(await portraits.count(), 9);
-  await page.waitForFunction(() => [...document.querySelectorAll('.fighter-card img')].every(img => img.naturalWidth === 300));
+  assert.equal(await page.locator('.menu-brand p').count(), 0);
+  await page.waitForFunction(() => [...document.querySelectorAll('.fighter-card img')]
+    .every(img => img.naturalWidth === 384 && img.naturalHeight === 416));
   if (output) {
     await mkdir(output, { recursive:true });
     await page.screenshot({path: output + '/seleccion.png', fullPage:true});
@@ -35,6 +37,7 @@ try {
   await ready();
   const preview = await page.evaluate(() => window.rumbleInspect());
   assert.equal(preview.selected, 'bur');
+  assert.match(await page.locator('#chosen-portrait img').getAttribute('src'), /\/bur\.webp$/);
   assert.equal(preview.models[0].skinned, 1);
   assert.ok(preview.models[0].clips.includes('land'));
   assert.ok(preview.models[0].clips.includes('walk'));
@@ -53,7 +56,14 @@ try {
       window.rumbleInspect().fighters?.length === 8 && window.rumbleInspect().arena === 'dock', mode);
     assert.equal(await page.locator('#round-arena').textContent(), 'Dársena de Ámbar');
     assert.equal(await page.locator('.hud-card').count(), 8);
-    assert.equal(await page.locator('.hud-card[data-local=true]').count(), 1);
+    assert.equal(await page.locator('#hud-roster .hud-card').count(), 7);
+    assert.equal(await page.locator('#hud-self .hud-card[data-local=true]').count(), 1);
+    assert.equal(await page.getByRole('meter').count(), 8);
+    await page.waitForFunction(() => [...document.querySelectorAll('.hud-health')].every(bar => bar.hasAttribute('aria-valuenow')));
+    await page.waitForFunction(() => [...document.querySelectorAll('.hud-card img')].every(img => img.naturalWidth === 384));
+    const self = await page.locator('#hud-self').boundingBox();
+    const rivals = await page.locator('#hud-roster').boundingBox();
+    assert.ok(self.y > rivals.y + rivals.height);
     const ids = await page.evaluate(() => window.rumbleInspect().fighters);
     assert.equal(new Set(ids).size, 8);
     if (mode === 'survival') {
@@ -70,7 +80,19 @@ try {
       await page.waitForFunction(() => window.rumbleInspect().positions[0].y > 1.15);
     }
     if (output) await page.screenshot({path: output + '/' + mode + '.png'});
+    if (mode === 'survival' && process.env.PLAY_TO_RESULT) {
+      await page.locator('#finish').waitFor({ state: 'visible', timeout: 180000 });
+      assert.match(await page.locator('#result').textContent(), /GANA|EMPATE/);
+      assert.ok(await page.evaluate(() => window.rumbleInspect().alive <= 1));
+    }
   }
+  await page.setViewportSize({width: 390, height: 740});
+  const narrowSelf = await page.locator('#hud-self').boundingBox();
+  const narrowRivals = await page.locator('#hud-roster').boundingBox();
+  const help = await page.locator('#help').boundingBox();
+  assert.ok(narrowRivals.x >= 0 && narrowRivals.x + narrowRivals.width <= 390);
+  assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && help.y >= narrowSelf.y + narrowSelf.height);
+  if (output) await page.screenshot({path: output + '/hud-compacto.png'});
   assert.deepEqual(errors, []);
-  console.log('Nueve retratos, selección de luchador, sala online y caminar y correr con Bur, y 8 participantes en los dos modos.');
+  console.log('Nueve retratos, HUD de ocho luchadores en escritorio y formato estrecho, salas y marcha, carrera y salto con Bur.');
 } finally { await browser.close(); }

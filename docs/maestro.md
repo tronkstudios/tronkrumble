@@ -4,7 +4,7 @@
 
 Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. La escena se modeló en Blender con una cubierta de madera texturizada, grúas arriostradas, faroles, barcazas y una costa rocosa. El juego carga la escena como un GLB agrupado por materiales y dibuja el agua en Three.js.
 
-Ambas arenas crecieron un 60 % en sus dimensiones horizontales. La Dársena ocupa aproximadamente 30 × 17 unidades y La Turbina tiene 27,2 unidades de diámetro. El selector muestra el mapa en 3D antes de la partida. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
+Ambas arenas crecieron un 60 % en sus dimensiones horizontales. La Dársena ocupa aproximadamente 30 × 17 unidades y La Turbina tiene 27,2 unidades de diámetro. El selector muestra el mapa en 3D antes de la partida. La cámara encuadra el grupo de luchadores desde el primer fotograma de la ronda. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
 
 Bur apoya ambos pies al estar quieto. Sus ataques básicos y fuertes son patadas con recuperación. Los nueve luchadores tienen ciclos distintos de caminar y correr. Mantener Mayús con dirección activa la carrera. La cadencia de la animación responde a la velocidad en la simulación.
 
@@ -24,6 +24,12 @@ blender -b --python-exit-code 1 -P scripts/dock-art.py -- dock-layout.json art/a
 ```
 
 La prueba `blender -b --python-exit-code 1 -P scripts/check-bur.py` mide las suelas en la malla exportada durante reposo, marcha, carrera y recuperación de ambos ataques. Las pruebas de Rapier ejecutan ambos modos hasta el resultado con ocho luchadores en cada arena.
+
+### Retratos e interfaz de combate
+
+Los nueve retratos 2D comparten un contorno y una iluminación cálida. Cada uno tiene encuadre y pose propios, renderizados desde el modelo original animado. Se reutilizan en la cuadrícula de selección, la ficha del luchador elegido y la interfaz de combate. Con Vite en modo desarrollo, `npm run portraits` regenera los WebP. También acepta identificadores concretos de luchadores.
+
+La vida propia aparece en una tarjeta amplia abajo a la izquierda. Los siete rivales usan tarjetas compactas arriba, en dos filas en formato estrecho. La interfaz muestra vida crítica, eliminaciones y la puntuación de Refriega. Playwright comprueba los retratos, el estado de las barras y su distribución en ambos formatos. Con `PLAY_TO_RESULT=1`, completa también una partida de Supervivencia y comprueba el resultado.
 
 
 ## Corte 0.6 · Plantel, modos y salas de ocho

@@ -28,3 +28,5 @@ La segunda arena comparte los modos de ocho luchadores contra la IA. Las dimensi
 
 
 La ambientación editable de Dársena está en `art/arenas/darsena-ambar-arte.blend`. Regenera el GLB tras cambiar el arte y comprueba su encuadre con ocho luchadores. Al retocar la postura de Bur, verifica las suelas deformadas del GLB durante reposo, marcha, carrera y recuperación de sus patadas.
+
+Los retratos del selector y de las barras se generan desde los modelos existentes con `npm run portraits`. Conserva la tarjeta propia separada de las siete rivales y verifica la legibilidad de ambas en escritorio y formato estrecho. El menú prescinde de subtítulos promocionales.

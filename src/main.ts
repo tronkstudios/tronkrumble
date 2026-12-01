@@ -86,6 +86,7 @@ async function boot() {
   let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
+  let frameNewRound = false;
   let accumulator = 0, publishedFinish = false;
   let networkEvents: Match['events'] = [];
   let waitingSince = 0, lastHeartbeat = 0;
@@ -96,7 +97,8 @@ async function boot() {
     card.type = 'button';
     card.className = 'fighter-card';
     card.dataset.fighter = id;
-    const image = new Image(300, 330);
+    card.dataset.portrait = id;
+    const image = new Image(384, 416);
     image.src = portraitPath(id);
     image.alt = '';
     image.decoding = 'async';
@@ -162,6 +164,9 @@ async function boot() {
     status.textContent = 'Cargando luchador…';
     cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.fighter === id)));
     element('chosen').textContent = id.toUpperCase();
+    const portrait = element('chosen-portrait');
+    portrait.dataset.portrait = id;
+    portrait.querySelector('img')!.src = portraitPath(id);
     element('style-a').textContent = profiles[id].label;
     try {
       const model = await loadFighter(id);
@@ -204,7 +209,7 @@ async function boot() {
 
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
   const lobby = setupLobby(() => ({ fighter: chosen, mode }), async state => {
-    if (state.players.length !== PARTY_SIZE) throw Error('Se necesitan 8 luchadores.');
+    if (state.players.length !== PARTY_SIZE) throw Error('La sala debe estar completa para empezar.');
     await launch(state.players.map(entry => entry.fighter), state.mode, 'turbine', state);
   });
   onlineButton.onclick = lobby.open;
@@ -220,7 +225,7 @@ async function boot() {
     launching = true;
     blockSelection(true);
     ++loadId;
-    status.textContent = 'Preparando a los 8 luchadores…';
+    status.textContent = 'Cargando partida…';
     try {
       const stage = showArena(arena);
       await stage.ready;
@@ -247,6 +252,7 @@ async function boot() {
       callout.textContent = '¡A LUCHAR!';
       messageTime = .9;
       finishTime = accumulator = 0;
+      frameNewRound = true;
       networkEvents = [];
       publishedFinish = false;
       waitingSince = online ? performance.now() : 0;
@@ -289,28 +295,51 @@ async function boot() {
   element('back').onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
-  let players: { card: HTMLElement; hp: HTMLMeterElement; score: HTMLElement }[] = [];
+  let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; health?: number }[] = [];
   function buildHud(ids: FighterId[]) {
     players = ids.map((id, i) => {
       const card = document.createElement('div');
       card.className = 'hud-card';
-      card.dataset.local = String(i === seat);
-      const portrait = new Image();
+      const local = i === seat;
+      card.dataset.local = String(local);
+      card.dataset.portrait = id;
+      const portraitFrame = document.createElement('div');
+      portraitFrame.className = 'portrait-frame';
+      const portrait = new Image(384, 416);
       portrait.src = portraitPath(id);
       portrait.alt = '';
+      portraitFrame.append(portrait);
       const stats = document.createElement('div');
-      stats.className = 'stats';
+      stats.className = 'hud-stats';
+      const line = document.createElement('div');
+      line.className = 'hud-name';
       const name = document.createElement('b');
-      name.textContent = id.toUpperCase() + (i === seat ? ' · Tú' : '');
-      const hp = document.createElement('meter');
+      name.textContent = id.toUpperCase();
+      line.append(name);
+      if (local) {
+        const badge = document.createElement('span');
+        badge.className = 'hud-you';
+        badge.textContent = 'Tú';
+        line.append(badge);
+      }
+      const value = document.createElement('span');
+      value.className = 'hud-value';
+      value.setAttribute('aria-hidden', 'true');
+      line.append(value);
+      const hp = document.createElement('div');
+      hp.className = 'hud-health';
+      hp.setAttribute('role', 'meter');
       hp.setAttribute('aria-label', 'Vida de ' + id);
-      hp.max = 100;
-      const score = document.createElement('small');
-      stats.append(name, hp, score);
-      card.append(portrait, stats);
-      return { card, hp, score };
+      hp.setAttribute('aria-valuemin', '0');
+      hp.setAttribute('aria-valuemax', '100');
+      const status = document.createElement('small');
+      status.className = 'hud-status';
+      stats.append(line, hp, status);
+      card.append(portraitFrame, stats);
+      return { card, hp, value, status };
     });
-    element('hud-roster').replaceChildren(...players.map(p => p.card));
+    element('hud-self').replaceChildren(players[seat].card);
+    element('hud-roster').replaceChildren(...players.filter((_, i) => i !== seat).map(p => p.card));
     element('round-mode').textContent = modes[match!.mode].name;
     element('round-arena').textContent = arenas[match!.arena].name;
   }
@@ -319,9 +348,19 @@ async function boot() {
     const competition = match.mode === 'score';
     match.fighters.forEach((fighter, index) => {
       const p = players[index];
-      p.hp.value = fighter.eliminated ? 0 : fighter.hp;
-      p.card.dataset.eliminated = String(Boolean(fighter.eliminated));
-      p.score.textContent = competition ? fighter.score + ' KO' : '';
+      const health = fighter.eliminated ? 0 : fighter.hp;
+      if (p.health !== health) {
+        p.health = health;
+        const label = String(Math.round(health));
+        p.hp.setAttribute('aria-valuenow', label);
+        p.hp.style.setProperty('--health', health + '%');
+        p.value.textContent = label;
+        p.card.toggleAttribute('data-critical', health > 0 && health <= 25);
+      }
+      p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
+      const state = competition ? fighter.score + ' KO' :
+        fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
+      if (p.status.textContent !== state) p.status.textContent = state;
     });
     const ticks = competition ? Math.max(0, ROUND_LIMIT - match.tick) : match.tick;
     const seconds = Math.floor(ticks * STEP);
@@ -432,6 +471,11 @@ async function boot() {
       const pull = Math.min(13.5, spread * .93) + Math.max(0, 1.4 - camera.aspect) * 5;
       const dockClearance = match.arena === 'dock' ? .9 : 0;
       desired.set(center.x * .64, 8.5 + pull * .72 + dockClearance * .52, center.z + 12.2 + pull + dockClearance);
+      if (frameNewRound) {
+        camera.position.copy(desired);
+        tracked.copy(target);
+        frameNewRound = false;
+      }
       models.forEach((model, index) => {
         const f = match!.fighters[index], p = f.body.translation();
         const ratio = network && !network.host ? (performance.now() - network.lastFrameTime) / 84 : accumulator / STEP;

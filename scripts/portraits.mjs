@@ -7,7 +7,7 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 300, height: 330 } });
+  const page = await browser.newPage({ viewport: { width: 384, height: 416 } });
   await page.route(base + '/portrait-capture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Retratos</title>' }));
   await page.goto(base + '/portrait-capture');
   await mkdir('public/portraits', { recursive: true });
