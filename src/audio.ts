@@ -1,0 +1,3 @@
+let ctx:AudioContext|undefined;
+export function unlock(){ctx??=new AudioContext();void ctx.resume();}
+export function sound(kind:'hit'|'heavy'|'jump'|'dash'|'power'|'block'|'miss'){if(!ctx||ctx.state!=='running')return;const c=ctx,t=c.currentTime;const o=c.createOscillator(),g=c.createGain();const heavy=kind==='heavy'||kind==='power';o.type=kind==='jump'?'sine':'triangle';o.frequency.setValueAtTime(kind==='jump'?180:kind==='power'?100:heavy?140:kind==='block'?650:260,t);o.frequency.exponentialRampToValueAtTime(kind==='jump'?450:kind==='power'?600:heavy?42:80,t+.13);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(heavy?.24:.12,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+.19);o.connect(g).connect(c.destination);o.start();o.stop(t+.2);}

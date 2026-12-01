@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {impact,winner} from './rules';
+test('guard reduces damage',()=>assert.ok(impact('jab',0,true,false).damage<impact('jab',0,false,false).damage));test('grab bypasses guard',()=>assert.equal(impact('grab',0,true,false).damage,12));test('damage increases knockback',()=>assert.ok(impact('heavy',100,false,false).force>impact('heavy',0,false,false).force));test('lives take priority',()=>assert.equal(winner({lives:2,damage:100},{lives:1,damage:0}),1));

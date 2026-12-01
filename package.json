@@ -1,0 +1,25 @@
+{
+  "name": "tronk-rumble",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "tsx --test src/rules.test.ts",
+    "capture": "node scripts/capture.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "@supabase/supabase-js": "^2.49.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "typescript": "^5.7.0",
+    "@types/three": "^0.170.0",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "playwright": "^1.51.0"
+  }
+}

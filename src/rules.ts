@@ -1,0 +1,4 @@
+export type Attack = 'jab'|'heavy'|'special'|'grab'|'slam';
+export const attacks: Record<Attack,{damage:number;force:number;range:number;cooldown:number;lift:number}>={jab:{damage:8,force:3,range:1.9,cooldown:.32,lift:1.5},heavy:{damage:18,force:6,range:2.4,cooldown:.85,lift:4},special:{damage:25,force:7,range:2.8,cooldown:2.5,lift:7},grab:{damage:12,force:8,range:1.5,cooldown:1.3,lift:3},slam:{damage:16,force:5,range:2.7,cooldown:1,lift:3}};
+export function impact(attack:Attack,damage:number,blocking:boolean,powered:boolean){const a=attacks[attack];const guard=blocking&&attack!=='grab'?.2:1;const dealt=a.damage*guard*(powered?1.35:1);return {damage:dealt,force:a.force*(1+(damage+dealt)/65)*guard*(powered?1.25:1),lift:a.lift*guard};}
+export function winner(a:{lives:number;damage:number},b:{lives:number;damage:number}){return a.lives!==b.lives?Math.sign(a.lives-b.lives):Math.sign(b.damage-a.damage);}

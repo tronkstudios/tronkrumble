@@ -1,0 +1,2 @@
+# Tronk Rumble
+Stack: Vite, strict TypeScript, Three.js, Rapier, Supabase Realtime (planned), Blender/GLB. Keep game rules independent of DOM/render/network. Run npm test and npm run build before claiming success. Use npm run capture with dev server running. Never spend credits or change external services without permission. No unlicensed assets. Maintain docs and git session tags only after verification.
