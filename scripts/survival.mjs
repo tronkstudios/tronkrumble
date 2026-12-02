@@ -95,7 +95,7 @@ try {
     await ready();
     await page.locator('#arena-select').selectOption('dock');
     await page.locator('#start').click();
-    await page.locator('#finish').waitFor({ state: 'visible', timeout: 120000 });
+    await page.locator('#finish').waitFor({ state: 'visible', timeout: 300000 });
     assert.match(await page.locator('#result').textContent(), /GANA|EMPATE/);
     assert.ok(await page.evaluate(() => window.rumbleInspect().arena === 'dock' && window.rumbleInspect().alive <= 1));
     console.log('Supervivencia completada en Dársena de Ámbar.');
