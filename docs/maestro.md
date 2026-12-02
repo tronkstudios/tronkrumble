@@ -1,10 +1,31 @@
 # TRONK RUMBLE · Documento maestro
 
-## En desarrollo · Dársena de Ámbar
+## En desarrollo · Cinco arenas para ocho luchadores
+
+| Arena | Planta y ambientación |
+| --- | --- |
+| La Turbina | Disco de 27,2 unidades con borde abierto y maquinaria industrial |
+| Dársena de Ámbar | Dos muelles de madera de aproximadamente 30 × 17 unidades con un puente central |
+| Caldera del Sol | Forja volcánica de 32 × 20 unidades con hornos de reverbero y lava animada |
+| Mercado del Vendaval | Azotea de 31 × 22 unidades con terrazas biseladas, toldos, azulejos y banderines |
+| Observatorio del Eclipse | Anillo de 29 unidades con caída central, cartas estelares, telescopios y una esfera armilar |
+
+Las cinco arenas originales están disponibles en Supervivencia y Refriega contra siete bots. Las tres últimas se modelaron en Blender. Los archivos editables viven en `art/arenas` y los GLB agrupan las mallas por material. Blender y Rapier comparten las plantas definidas en `src/arenas.ts`, con ocho salidas por mapa. La IA bordea el hueco del Observatorio. La migración `202612020001_room_arena.sql` conserva la arena elegida por el anfitrión y la comunica a las ocho plazas. La conexión al Supabase alojado sigue pendiente.
+
+Para regenerar las tres últimas arenas, ejecuta desde la raíz:
+
+```sh
+npx tsx scripts/arena-layouts.ts > /tmp/rumble-arena-layouts.json
+blender -b --python-exit-code 1 -P scripts/arena-art.py -- /tmp/rumble-arena-layouts.json
+```
+
+Las 17 pruebas de Rapier y del protocolo pasan, incluidas partidas completas de los dos modos en cada mapa. La prueba del Observatorio verifica el paso entre sectores, el desvío de la IA y la eliminación por el hueco. `npm run test:arenas` abre las tres escenas nuevas con ocho luchadores en Chromium. Una prueba PostgreSQL local verificó los cinco identificadores, ocho plazas por sala, la autorización del anfitrión y el valor de las salas antiguas.
+
+## Dársena de Ámbar
 
 Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. La escena se modeló en Blender con una cubierta de madera texturizada, grúas arriostradas, faroles, barcazas y una costa rocosa. El juego carga la escena como un GLB agrupado por materiales y dibuja el agua en Three.js.
 
-Ambas arenas crecieron un 60 % en sus dimensiones horizontales. La Dársena ocupa aproximadamente 30 × 17 unidades y La Turbina tiene 27,2 unidades de diámetro. El selector muestra el mapa en 3D antes de la partida. La cámara encuadra el grupo de luchadores desde el primer fotograma de la ronda. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
+Las dimensiones horizontales de Dársena y La Turbina aumentaron un 60 % en este corte. El selector muestra el mapa en 3D antes de la partida y la cámara encuadra el grupo desde el primer fotograma de la ronda. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`.
 
 Bur apoya ambos pies al estar quieto. Sus ataques básicos y fuertes son patadas con recuperación. Los nueve luchadores tienen ciclos distintos de caminar y correr. Mantener Mayús con dirección activa la carrera. La cadencia de la animación responde a la velocidad en la simulación.
 
@@ -104,5 +125,4 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 - Conexión al proyecto Supabase alojado, prueba de Steam con cuentas reales, perfiles visibles, progresión y desbloqueos validados por un servidor de partida.
 - Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
 - Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
-- Tres arenas más por cada modo vigente y selección de mapas sincronizada en las salas online. La Turbina y Dársena de Ámbar comparten ambos modos contra la IA. Los tres escenarios provisionales quedan documentados como prototipos históricos.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.

@@ -1,7 +1,8 @@
+import { arenas, type ArenaId } from './arenas';
 import { beginSteam, onlineConfigured, returningFromSteam, room, steamSession, type Lobby } from './online';
 import { modes, PARTY_SIZE, type FighterId, type ModeId } from './rules';
 
-export function setupLobby(selection: () => { fighter: FighterId; mode: ModeId }, begin: (lobby: Lobby) => Promise<void>) {
+export function setupLobby(selection: () => { fighter: FighterId; mode: ModeId; arena: ArenaId }, begin: (lobby: Lobby) => Promise<void>) {
   function byId<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
   const modal = byId<HTMLDialogElement>('online-lobby');
   const message = byId('lobby-message');
@@ -32,6 +33,7 @@ export function setupLobby(selection: () => { fighter: FighterId; mode: ModeId }
     byId('room-label').textContent = lobby.code;
     byId('room-count').textContent = lobby.players.length + ' / ' + PARTY_SIZE;
     byId('room-mode').textContent = modes[lobby.mode].name;
+    byId('room-arena').textContent = arenas[lobby.arena].name;
     listing.replaceChildren(...Array.from({ length: PARTY_SIZE }, (_, slot) => {
       const item = document.createElement('li');
       const p = lobby.players.find(s => s.slot === slot);
@@ -57,8 +59,8 @@ export function setupLobby(selection: () => { fighter: FighterId; mode: ModeId }
   signin.onclick = () => { void operation(async () => { status('Abriendo Steam…'); await beginSteam(); }); };
   byId('room-create').onclick = () => { void operation(async () => {
     clearTimeout(polling);
-    const { fighter, mode } = selection();
-    await display((await room('create_room', { game_mode: mode, fighter_id: fighter }))!);
+    const { fighter, mode, arena } = selection();
+    await display((await room('create_room', { game_mode: mode, fighter_id: fighter, arena_id: arena }))!);
   }); };
   byId<HTMLFormElement>('room-join').onsubmit = event => {
     event.preventDefault();

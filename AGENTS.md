@@ -24,7 +24,7 @@ Consulta [el traspaso técnico](docs/traspaso.md) antes de continuar con Supabas
 
 ## Dársena de Ámbar
 
-La segunda arena comparte los modos de ocho luchadores contra la IA. Las dimensiones de su suelo y sus posiciones iniciales viven en `src/arenas.ts`. Las pruebas cubren el paso entre plataformas, la caída a un lado del puente y las dos reglas de victoria en ambas arenas. Para abrir el mapa en salas online, sincroniza el identificador de arena en Supabase antes de permitir que el anfitrión lo seleccione.
+Las cinco arenas comparten los dos modos de ocho luchadores. Actualiza `src/arenas.ts` al cambiar la planta o una salida. Caldera, Mercado y Observatorio exportan su escena en Blender con esa misma planta. Ejecuta `npm run test:arenas` para comprobar los GLB y el encuadre en Chromium. Mantén sincronizados los identificadores con la migración de selección de arenas en Supabase.
 
 
 La ambientación editable de Dársena está en `art/arenas/darsena-ambar-arte.blend`. Regenera el GLB tras cambiar el arte y comprueba su encuadre con ocho luchadores. Al retocar la postura de Bur, verifica las suelas deformadas del GLB durante reposo, marcha, carrera y recuperación de sus patadas.

@@ -2,7 +2,9 @@ import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createArena } from './arena';
 import { arenas, type ArenaId } from './arenas';
-import { createDock, disposeScenery, type ArenaScenery } from './dock';
+import { createDock } from './dock';
+import { createArenaWorld } from './arena-worlds';
+import { disposeScenery, type ArenaScenery } from './scenery';
 import { sound, toggleMute, unlock } from './audio';
 import { createEffects } from './effects';
 import { setupLobby } from './lobby';
@@ -54,7 +56,7 @@ async function boot() {
   function showArena(id: ArenaId) {
     if (displayedArena === id) return scenery;
     disposeScenery(scenery.root);
-    const next = id === 'dock' ? createDock(scene) : createArena(scene);
+    const next = id === 'turbine' ? createArena(scene) : id === 'dock' ? createDock(scene) : createArenaWorld(scene, id);
     scenery = next;
     displayedArena = id;
     void scenery.ready?.catch(error => {
@@ -209,9 +211,9 @@ async function boot() {
   }
 
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
-  const lobby = setupLobby(() => ({ fighter: chosen, mode }), async state => {
+  const lobby = setupLobby(() => ({ fighter: chosen, mode, arena: selectedArena }), async state => {
     if (state.players.length !== PARTY_SIZE) throw Error('La sala debe estar completa para empezar.');
-    await launch(state.players.map(entry => entry.fighter), state.mode, 'turbine', state);
+    await launch(state.players.map(entry => entry.fighter), state.mode, state.arena, state);
   });
   onlineButton.onclick = lobby.open;
 
@@ -467,11 +469,11 @@ async function boot() {
       center.divideScalar(Math.max(1, points.length));
       const spread = Math.max(0, ...points.map(p => Math.hypot(p.x - center.x, p.z - center.z)));
       const own = match.fighters[seat].body.translation();
-      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), match.arena === 'dock' ? .06 : .19);
+      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), match.arena === 'turbine' ? .19 : .06);
       center.y = .76;
       const pull = Math.min(13.5, spread * .93) + Math.max(0, 1.4 - camera.aspect) * 5;
-      const dockClearance = match.arena === 'dock' ? .9 : 0;
-      desired.set(center.x * .64, 8.5 + pull * .72 + dockClearance * .52, center.z + 12.2 + pull + dockClearance);
+      const sceneryClearance = match.arena === 'turbine' ? 0 : match.arena === 'dock' ? .9 : 3.8;
+      desired.set(center.x * .64, 8.5 + pull * .72 + sceneryClearance * .52, center.z + 12.2 + pull + sceneryClearance);
       if (frameNewRound) {
         camera.position.copy(desired);
         tracked.copy(target);

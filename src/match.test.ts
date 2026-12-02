@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { dock } from './arenas';
+import { arenas, arenaSteering, arenaSupports, dock, type ArenaId } from './arenas';
 import { Match, neutral, type MoveInput } from './match';
 import { attackSpec, BODY_HEIGHT, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT } from './rules';
 
@@ -83,7 +83,7 @@ test('survival ends from zero life or falling and allows a simultaneous trade', 
   }
 });
 
-for (const arena of ['turbine', 'dock'] as const) {
+for (const arena of Object.keys(arenas) as ArenaId[]) {
   test(`eight fighters finish both public modes on ${arena}`, () => {
     for (const mode of ['survival', 'score'] as const) {
       const match = new Match(roster.slice(0, PARTY_SIZE), mode, arena);
@@ -106,6 +106,26 @@ for (const arena of ['turbine', 'dock'] as const) {
     }
   });
 }
+
+test('the observatory joins ring sectors and its central hole eliminates fighters', () => {
+  const match = new Match(['bronko', 'pico'], 'survival', 'observatory');
+  try {
+    const [walker, falling] = match.fighters;
+    walker.body.setTranslation({ x: 8, y: BODY_HEIGHT + .03, z: 2.7 }, true);
+    for (let i = 0; i < 35; i++) {
+      match.step([{ ...neutral, z: 1 }, neutral]);
+      assert.ok(walker.body.translation().y > .89);
+    }
+    assert.ok(walker.body.translation().z > 3.5);
+    const chase = arenaSteering('observatory', { x: 8, z: 0 }, { x: -8, z: 0 });
+    assert.ok(Math.abs(chase.z) > Math.abs(chase.x), 'route around the central hole');
+    assert.equal(arenaSupports('observatory', 0, 0), false);
+    falling.body.setTranslation({ x: 0, y: BODY_HEIGHT + .03, z: 0 }, true);
+    for (let i = 0; i < 70 && match.result === undefined; i++) match.step([neutral, neutral]);
+    assert.equal(falling.eliminated, 'fall');
+    assert.equal(match.result, 0);
+  } finally { match.world.free(); }
+});
 
 test('the dock joins both wings while uncovered space beside the bridge eliminates fighters', () => {
   const match = new Match(['bronko', 'pico'], 'survival', 'dock');

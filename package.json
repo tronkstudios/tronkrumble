@@ -11,7 +11,8 @@
     "test:browser": "node scripts/opening.mjs && node scripts/survival.mjs",
     "bake": "blender -b --python-exit-code 1 -P scripts/animate.py",
     "preview": "vite preview",
-    "portraits": "node scripts/portraits.mjs"
+    "portraits": "node scripts/portraits.mjs",
+    "test:arenas": "node scripts/arenas.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",

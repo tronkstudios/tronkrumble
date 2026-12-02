@@ -46,7 +46,7 @@
             <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
             <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
           </fieldset>
-          <label class="arena-picker">Arena contra la IA
+          <label class="arena-picker">Arena
             <select id="arena-select" aria-describedby="arena-description"></select>
             <span id="arena-description"></span>
           </label>
@@ -87,7 +87,6 @@
       </section>
       <dialog id="online-lobby" aria-labelledby="online-title">
         <div class="bindings-head"><h2 id="online-title">Sala online</h2><button id="room-close" class="quiet" type="button">Cerrar</button></div>
-        <p class="lobby-arena">Arena online · La Turbina</p>
         <p id="lobby-message" role="status"></p>
         <button id="steam-login" type="button" class="action" hidden>Acceder con Steam <span aria-hidden="true">↗</span></button>
         <div id="room-actions" hidden>
@@ -98,6 +97,7 @@
           </form>
         </div>
         <div id="room-wait" hidden>
+          <p id="room-arena" class="lobby-arena"></p>
           <p class="room-meta"><span id="room-mode"></span><strong id="room-label"></strong><span id="room-count"></span></p>
           <ol id="room-seats"></ol>
           <button id="room-start" class="action" type="button" hidden>Iniciar partida <span aria-hidden="true">→</span></button>

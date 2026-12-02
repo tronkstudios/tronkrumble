@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { arenaSupports, dock, dockFloors, dockSteering, type ArenaId } from './arenas';
+import { arenaSteering, arenaSupports, dock, dockFloors, footprints, type ArenaId } from './arenas';
 import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
 export type Point = { x: number; y: number; z: number };
@@ -38,18 +38,28 @@ export class Match {
 
   constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine') {
     this.world.timestep = STEP;
-    this.floors = arena === 'dock'
-      ? dockFloors.map(floor => this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(floor.width / 2, dock.thickness / 2, floor.depth / 2)
-          .setTranslation(floor.x, -dock.thickness / 2, 0).setFriction(.35)))
-      : [this.world.createCollider(RAPIER.ColliderDesc.cylinder(.58, RADIUS)
-        .setTranslation(0, -.58, 0).setFriction(.35))];
+    this.floors = this.createFloors();
     this.fighters = ids.map((id, index) => this.spawn(id, index, ids.length));
   }
 
+  private createFloors() {
+    if (this.arena === 'turbine') return [this.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(.58, RADIUS).setTranslation(0, -.58, 0).setFriction(.35))];
+    if (this.arena === 'dock') return dockFloors.map(floor => this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(floor.width / 2, dock.thickness / 2, floor.depth / 2)
+        .setTranslation(floor.x, -dock.thickness / 2, 0).setFriction(.35)));
+    return footprints[this.arena].floors.map(polygon => {
+      const vertices = new Float32Array(polygon.flatMap(([x, z]) => [x, 0, z, x, -.85, z]));
+      const floor = RAPIER.ColliderDesc.convexHull(vertices);
+      if (!floor) throw new Error('Superficie de arena inválida: ' + this.arena);
+      return this.world.createCollider(floor.setFriction(.35));
+    });
+  }
+
   private spawnPoint(index: number, total: number) {
-    if (this.arena === 'dock') {
-      const [x, z] = dock.spawns[Math.floor(index * dock.spawns.length / total)];
+    if (this.arena !== 'turbine') {
+      const spawns = this.arena === 'dock' ? dock.spawns : footprints[this.arena].spawns;
+      const [x, z] = spawns[Math.floor(index * spawns.length / total)];
       return { x, y: BODY_HEIGHT + .03, z };
     }
     const angle = -Math.PI / 2 + index * Math.PI * 2 / total;
@@ -200,7 +210,7 @@ export class Match {
       return { x: -b.x, z: -b.z, guard: false };
     }
     if (range > Math.min(1.86, 1.76 * profiles[f.id].reach)) {
-      return { ...(this.arena === 'dock' ? dockSteering(b, a) : { x, z }), guard: false, sprint: range > 3 };
+      return { ...(this.arena === 'turbine' ? { x, z } : arenaSteering(this.arena, b, a)), guard: false, sprint: range > 3 };
     }
     if (this.tick < (this.botDecision[index] ?? index * 6) || f.move) return neutral;
     this.botDecision[index] = this.tick + 31 + (Math.floor(this.tick / 8 + index * 17) % 25);
