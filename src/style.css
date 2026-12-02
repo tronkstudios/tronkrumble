@@ -109,6 +109,7 @@ dialog { width: min(34rem,calc(100% - 2rem)); color: var(--cream); background: #
 dialog::backdrop { background: #120a09c9; }
 .bindings-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .bindings-head h2 { font: 800 italic 2.1rem/1 var(--display); margin: 0; text-transform: uppercase; }
+#leave-match { display: block; margin: .85rem 0 0 auto; }
 table { width: 100%; border-collapse: collapse; margin-top: .65rem; font-size: .875rem; }
 th, td { padding: .43rem .30rem; text-align: left; border-bottom: 1px solid var(--line); }
 thead th { color: var(--gold); }

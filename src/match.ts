@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { arenaSteering, arenaSupports, dock, dockFloors, footprints, type ArenaId } from './arenas';
-import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
+import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPAWN_SHIELD_TICKS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
 export type Point = { x: number; y: number; z: number };
 export type MoveInput = { x: number; z: number; guard: boolean; sprint?: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
@@ -87,7 +87,10 @@ export class Match {
     const target = rival?.body.translation() ?? { x: 0, y: 0, z: 0 };
     const vel = f.body.linvel();
     const ray = new RAPIER.Ray(pos, { x: 0, y: -1, z: 0 });
-    f.grounded = vel.y <= .2 && this.floors.some(floor => floor.castRay(ray, BODY_HEIGHT + .13, true) >= 0);
+    const overFloor = arenaSupports(this.arena, pos.x, pos.z);
+    // Convex ray casts can report a contact just beyond a beveled edge.
+    f.grounded = overFloor && pos.y >= BODY_HEIGHT - .18 && vel.y <= .2 &&
+      this.floors.some(floor => floor.castRay(ray, BODY_HEIGHT + .13, true) >= 0);
     const available = !f.move && this.tick >= f.lockedUntil;
     f.guard = available && input.guard && f.stamina >= 1;
     f.sprinting = false;
@@ -98,6 +101,7 @@ export class Match {
     if (available) {
       f.angle = length && !f.guard ? Math.atan2(dx, dz) : aim;
       if ((input.action === 'jab' || input.action === 'heavy') && !f.guard) {
+        f.spawnShield = 0;
         f.move = { kind: input.action, since: this.tick, ends: this.tick + attackSpec(input.action, f.id).frames };
       }
       if (input.action === 'parry' && f.stamina >= 19) {
@@ -126,7 +130,7 @@ export class Match {
     f.sprinting = f.grounded && moving === 1 && length > .01 && Boolean(input.sprint);
     const pace = f.sprinting || (!f.grounded && Boolean(input.sprint)) ? SPRINT_MULTIPLIER : WALK_MULTIPLIER;
     const air = f.grounded ? 1 : .22;
-    const edge = !f.grounded && !arenaSupports(this.arena, pos.x, pos.z) ? .38 : 1;
+    const edge = overFloor ? 1 : .38;
     const speed = profiles[f.id].speed * pace * moving * edge;
     const b = f.body.linvel();
     f.body.setLinvel({ x: b.x + (dx * speed - b.x) * .24 * air, y: b.y,
@@ -191,7 +195,8 @@ export class Match {
     for (const other of this.fighters) {
       if (other === fighter || other.eliminated) continue;
       const point = other.body.translation();
-      const gap = Math.hypot(point.x - origin.x, point.z - origin.z);
+      if (point.y < 0 && origin.y >= 0) continue;
+      const gap = Math.hypot(point.x - origin.x, point.y - origin.y, point.z - origin.z);
       if (gap < distance) {
         closest = other;
         distance = gap;
@@ -228,7 +233,7 @@ export class Match {
     fighter.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     fighter.body.setEnabled(true);
     Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, -at.z), guard: false, grounded: false, sprinting: false,
-      eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + 40, respawnAt: 0, lastHit: undefined });
+      eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + SPAWN_SHIELD_TICKS, respawnAt: 0, lastHit: undefined });
   }
 
   step(first: MoveInput | readonly (MoveInput | undefined)[], second?: MoveInput) {

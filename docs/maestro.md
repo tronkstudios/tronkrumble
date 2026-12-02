@@ -21,6 +21,14 @@ blender -b --python-exit-code 1 -P scripts/arena-art.py -- /tmp/rumble-arena-lay
 
 Las 17 pruebas de Rapier y del protocolo pasan, incluidas partidas completas de los dos modos en cada mapa. La prueba del Observatorio verifica el paso entre sectores, el desvío de la IA y la eliminación por el hueco. `npm run test:arenas` abre las tres escenas nuevas con ocho luchadores en Chromium. Una prueba PostgreSQL local verificó los cinco identificadores, ocho plazas por sala, la autorización del anfitrión y el valor de las salas antiguas.
 
+### Auditoría de los dos modos
+
+La cámara encuadra a los luchadores en escritorio y sigue más de cerca al jugador en ventanas verticales. La comprobación de suelo combina altura, planta de la arena y contacto de Rapier. Esto cierra los saltos desde dentro de la plataforma y desde falsos contactos fuera de los bordes. Los bots que siguen en el escenario dejan de perseguir rivales que ya han caído por debajo.
+
+En Refriega, la reaparición se muestra directamente en una posición válida del mapa. El anillo azul y el HUD indican los 40 pasos de protección, que terminan si el jugador empieza a atacar. La sala replica ese estado. Desde Controles se puede salir de una partida y elegir otro mapa o modo. La simulación recupera hasta 250 ms de pasos entre fotogramas para reducir la ralentización cuando baja la tasa de renderizado.
+
+La auditoría cubre las diez combinaciones en Chromium, con ocho plazas, vista horizontal, vista vertical y regreso al menú. Pasaron 24 pruebas automáticas y 80 simulaciones completas con distintas alineaciones y entradas. Los modelos originales pasaron la comprobación SHA-256.
+
 ## Dársena de Ámbar
 
 Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. La escena se modeló en Blender con una cubierta de madera texturizada, grúas arriostradas, faroles, barcazas y una costa rocosa. El juego carga la escena como un GLB agrupado por materiales y dibuja el agua en Three.js.

@@ -1,9 +1,10 @@
-import { PARTY_SIZE, type Action } from './rules';
+import { PARTY_SIZE, SPAWN_SHIELD_TICKS, type Action } from './rules';
 import type { Match, MoveInput, Point } from './match';
 
 export type FrameFighter = {
   p: Point; v: Point; hp: number; stamina: number; angle: number; score: number;
-  guard: boolean; grounded: boolean; sprinting?: boolean; lost?: 'ko' | 'fall'; move?: { kind: Action; since: number; ends: number };
+  guard: boolean; grounded: boolean; sprinting?: boolean; shieldUntil?: number;
+  lost?: 'ko' | 'fall'; move?: { kind: Action; since: number; ends: number };
 };
 export type Frame = { tick: number; ended: boolean; winner: number | null; fighters: FrameFighter[]; effects: Match['events'] };
 export type WireInput = MoveInput & { seq: number };
@@ -43,6 +44,7 @@ export function readFrame(value: unknown): Frame | undefined {
       || !bounded(f.angle, -Math.PI, Math.PI) || !bounded(f.score, 0, 999)
       || typeof f.grounded !== 'boolean' || typeof f.guard !== 'boolean'
       || (f.sprinting !== undefined && typeof f.sprinting !== 'boolean')
+      || (f.shieldUntil !== undefined && (!bounded(f.shieldUntil, data.tick + 1, data.tick + SPAWN_SHIELD_TICKS) || !Number.isInteger(f.shieldUntil)))
       || (f.lost !== undefined && f.lost !== 'ko' && f.lost !== 'fall')) return;
     if (f.move !== undefined) {
       const move = record(f.move);
@@ -63,6 +65,7 @@ export function snapshot(match: Match, events: Match['events']): Frame {
     fighters: match.fighters.map(f => ({
       p: f.body.translation(), v: f.body.linvel(), hp: f.hp, stamina: f.stamina, angle: f.angle, score: f.score,
       guard: f.guard, grounded: f.grounded, sprinting: f.sprinting, lost: f.eliminated, move: f.move ? { ...f.move } : undefined,
+      shieldUntil: !f.eliminated && f.spawnShield > match.tick ? f.spawnShield : undefined,
     })),
     effects: events.slice(-100),
   };
@@ -72,9 +75,12 @@ export function installFrame(match: Match, frame: Frame) {
   match.result = frame.ended ? frame.winner : undefined;
   frame.fighters.forEach((source, i) => {
     const f = match.fighters[i];
+    const alive = !source.lost;
+    if (f.body.isEnabled() !== alive) f.body.setEnabled(alive);
     f.body.setTranslation(source.p, true);
     f.body.setLinvel(source.v, true);
     Object.assign(f, { hp: source.hp, stamina: source.stamina, angle: source.angle, score: source.score,
-      guard: source.guard, grounded: source.grounded, sprinting: source.sprinting === true, eliminated: source.lost, move: source.move });
+      guard: source.guard, grounded: source.grounded, sprinting: source.sprinting === true,
+      eliminated: source.lost, move: source.move, spawnShield: source.shieldUntil ?? 0 });
   });
 }

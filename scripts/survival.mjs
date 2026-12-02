@@ -81,6 +81,20 @@ try {
       await page.waitForFunction(() => window.rumbleInspect().positions[0].y > 1.15);
     }
     if (output) await page.screenshot({path: output + '/' + mode + '.png'});
+    if (mode === 'score') {
+      await page.keyboard.down('Shift');
+      await page.keyboard.down('a');
+      await page.waitForFunction(() => {
+        const { screen, seat } = window.rumbleInspect();
+        return screen[seat].lost;
+      });
+      await page.keyboard.up('a');
+      await page.keyboard.up('Shift');
+      const state = page.locator('#hud-self .hud-status');
+      await state.filter({ hasText: /Reapareces/ }).waitFor();
+      await state.filter({ hasText: /Protección/ }).waitFor();
+      assert.equal(await page.locator('#hud-self .hud-health').getAttribute('aria-valuenow'), '100');
+    }
   }
   await page.setViewportSize({width: 390, height: 740});
   const narrowSelf = await page.locator('#hud-self').boundingBox();

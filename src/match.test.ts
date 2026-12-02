@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { arenas, arenaSteering, arenaSupports, dock, type ArenaId } from './arenas';
 import { Match, neutral, type MoveInput } from './match';
-import { attackSpec, BODY_HEIGHT, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT } from './rules';
+import { attackSpec, BODY_HEIGHT, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT, SPAWN_SHIELD_TICKS } from './rules';
 
 await RAPIER.init();
 const act = (action: MoveInput['action']): MoveInput => ({ ...neutral, action });
@@ -105,7 +105,67 @@ for (const arena of Object.keys(arenas) as ArenaId[]) {
       } finally { match.world.free(); }
     }
   });
+
+  test(`edge falls and respawn rules work on ${arena}`, () => {
+    for (const mode of ['survival', 'score'] as const) {
+      const match = new Match(roster.slice(0, PARTY_SIZE), mode, arena);
+      const [attacker, falling] = match.fighters;
+      const inputs = match.fighters.map(() => neutral);
+      try {
+        const spawn = falling.body.translation();
+        falling.body.setTranslation({ ...spawn, y: -.1 }, true);
+        falling.body.setLinvel({ x: 0, y: -1, z: 0 }, true);
+        match.step(inputs.map((input, i) => i === 1 ? act('jump') : input));
+        assert.ok(!match.events.some(event => event.kind === 'jump'));
+        const outside = arena === 'observatory' ? 0 : RADIUS + 5;
+        falling.body.setTranslation({ x: outside, y: -4.8, z: 0 }, true);
+        falling.body.setLinvel({ x: 0, y: -4, z: 0 }, true);
+        falling.lastHit = { by: 0, tick: match.tick };
+        for (let i = 0; i < 12 && !falling.eliminated; i++) match.step(inputs);
+        assert.equal(falling.eliminated, 'fall');
+        assert.equal(attacker.score, 1);
+        assert.ok(!falling.body.isEnabled());
+        const respawn = falling.respawnAt;
+        for (let tick = match.tick; tick < respawn; tick++) match.step(inputs);
+        if (mode === 'survival') {
+          assert.equal(falling.eliminated, 'fall');
+        } else {
+          assert.equal(falling.eliminated, undefined);
+          assert.ok(falling.body.isEnabled());
+          const point = falling.body.translation();
+          assert.ok(arenaSupports(arena, point.x, point.z));
+          assert.equal(falling.spawnShield, match.tick + SPAWN_SHIELD_TICKS);
+          match.step(inputs.map((input, i) => i === 1 ? act('jab') : input));
+          assert.equal(falling.spawnShield, 0, 'attacking cancels protection');
+        }
+      } finally { match.world.free(); }
+    }
+  });
 }
+
+test('playable footprints match the Rapier floor geometry across all five maps', () => {
+  for (const arena of Object.keys(arenas) as ArenaId[]) {
+    const match = new Match(['bronko', 'pico'], 'survival', arena);
+    try {
+      for (let x = -17.31; x < 18; x += .81) {
+        for (let z = -16.77; z < 17; z += .77) {
+          assert.equal(match.floors.some(floor => floor.containsPoint({ x, y: -.4, z })),
+            arenaSupports(arena, x, z), `${arena} at ${x},${z}`);
+        }
+      }
+    } finally { match.world.free(); }
+  }
+});
+
+test('jumping just past the visible market edge is denied', () => {
+  const match = new Match(['bronko', 'pico'], 'score', 'market');
+  try {
+    const player = match.fighters[0];
+    player.body.setTranslation({ x: 15.09, y: BODY_HEIGHT, z: 5.56 }, true);
+    match.step([act('jump'), neutral]);
+    assert.ok(!match.events.some(event => event.kind === 'jump'));
+  } finally { match.world.free(); }
+});
 
 test('the observatory joins ring sectors and its central hole eliminates fighters', () => {
   const match = new Match(['bronko', 'pico'], 'survival', 'observatory');

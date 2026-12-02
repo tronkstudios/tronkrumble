@@ -25,5 +25,18 @@ test('online messages validate bounded inputs and patch all eight fighters', () 
     assert.deepEqual(b.fighters.map(f => f.body.translation()), a.fighters.map(f => f.body.translation()));
     assert.equal(readFrame({ ...good, fighters: good.fighters.slice(0, 7) }), undefined);
     assert.equal(readFrame({ ...good, winner: 8 }), undefined);
+    const fighters = good.fighters.map((fighter, index) => {
+      if (index === 0) return { ...fighter, shieldUntil: good.tick + 10 };
+      if (index === 1) return { ...fighter, lost: 'fall' as const };
+      return fighter;
+    });
+    const protectedFrame = readFrame({ ...good, fighters });
+    assert.ok(protectedFrame);
+    installFrame(b, protectedFrame);
+    assert.equal(b.fighters[0].spawnShield, good.tick + 10);
+    assert.ok(!b.fighters[1].body.isEnabled());
+    installFrame(b, good);
+    assert.equal(b.fighters[0].spawnShield, 0);
+    assert.ok(b.fighters[1].body.isEnabled());
   } finally { a.world.free(); b.world.free(); }
 });

@@ -89,7 +89,7 @@ async function boot() {
   let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
-  let frameNewRound = false;
+  let snapCamera = false;
   let accumulator = 0, publishedFinish = false;
   let networkEvents: Match['events'] = [];
   let waitingSince = 0, lastHeartbeat = 0;
@@ -200,7 +200,9 @@ async function boot() {
   });
   addEventListener('keyup', e => keys.delete(e.code));
   function clearInput() { keys.clear(); queued = undefined; }
-  element('controls').onclick = () => { clearInput(); bindings.showModal(); };
+  const leaveMatch = element<HTMLButtonElement>('leave-match');
+  element('controls').onclick = () => { clearInput(); leaveMatch.hidden = !match; bindings.showModal(); };
+  leaveMatch.onclick = () => { bindings.close(); void back(Boolean(network)); };
   addEventListener('blur', clearInput);
   document.addEventListener('visibilitychange', clearInput);
   function input(): MoveInput {
@@ -255,12 +257,11 @@ async function boot() {
       callout.textContent = '¡A LUCHAR!';
       messageTime = .9;
       finishTime = accumulator = 0;
-      frameNewRound = true;
+      snapCamera = true;
       networkEvents = [];
       publishedFinish = false;
       waitingSince = online ? performance.now() : 0;
       lastHeartbeat = 0;
-      rings.forEach((ring, i) => { ring.material.color.setHex(i === seat ? 0xffe09b : 0xe18b66); });
       buildHud(ids);
       updateHud();
       document.activeElement instanceof HTMLElement && document.activeElement.blur();
@@ -284,6 +285,7 @@ async function boot() {
     disconnect();
     match?.world.free();
     match = undefined;
+    showModels([]);
     finish.hidden = hud.hidden = help.hidden = true;
     menu.hidden = arenaCard.hidden = false;
     updateArenaChoice();
@@ -347,9 +349,10 @@ async function boot() {
     element('round-arena').textContent = arenas[match!.arena].name;
   }
   function updateHud() {
-    if (!match) return;
-    const competition = match.mode === 'score';
-    match.fighters.forEach((fighter, index) => {
+    const round = match;
+    if (!round) return;
+    const competition = round.mode === 'score';
+    round.fighters.forEach((fighter, index) => {
       const p = players[index];
       const health = fighter.eliminated ? 0 : fighter.hp;
       if (p.health !== health) {
@@ -361,14 +364,16 @@ async function boot() {
         p.card.toggleAttribute('data-critical', health > 0 && health <= 25);
       }
       p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
-      const state = competition ? fighter.score + ' KO' :
+      const state = competition ? fighter.score + ' KO' +
+        (index === seat && fighter.eliminated ? ' · Reapareces…' :
+          index === seat && fighter.spawnShield > round.tick ? ' · Protección' : '') :
         fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
       if (p.status.textContent !== state) p.status.textContent = state;
     });
-    const ticks = competition ? Math.max(0, ROUND_LIMIT - match.tick) : match.tick;
+    const ticks = competition ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
     element('clock').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-    element('round-info').textContent = competition ? 'Meta · 5 KO' : match.fighters.filter(f => !f.eliminated).length + ' en pie';
+    element('round-info').textContent = competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
   }
   function showResult(disconnected = false) {
     if (!match) return;
@@ -395,6 +400,18 @@ async function boot() {
       if (!reducedMotion && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
     }
   }
+  function advancePositions(round: Match, advance: () => void) {
+    const previous = round.fighters.map(fighter => ({
+      position: fighter.body.translation(), eliminated: fighter.eliminated, shieldUntil: fighter.spawnShield,
+    }));
+    advance();
+    previousPositions = previous.map((state, index) => {
+      const fighter = round.fighters[index];
+      if (fighter.eliminated || (!state.eliminated && fighter.spawnShield <= state.shieldUntil)) return state.position;
+      models[index].reset();
+      return fighter.body.translation();
+    });
+  }
   function step() {
     if (!match || !active()) return;
     if (network?.host && waitingSince) {
@@ -417,9 +434,9 @@ async function boot() {
       callout.textContent = '¡A LUCHAR!';
       messageTime = .95;
     }
-    previousPositions = match.fighters.map(f => f.body.translation());
+    const round = match;
     const localInput = input();
-    match.step(network ? network.inputs(localInput) : [localInput]);
+    advancePositions(round, () => round.step(network ? network.inputs(localInput) : [localInput]));
     playEffects(match.events);
     if (network) {
       networkEvents.push(...match.events);
@@ -430,22 +447,47 @@ async function boot() {
       publishedFinish = match.result !== undefined;
     }
     match.events.length = 0;
-    updateHud();
   }
   function advanceRemote() {
     if (!match || !network || network.host || !active()) return;
     network.send(input());
     const frame = network.take();
     if (frame) {
-      previousPositions = match.fighters.map(f => f.body.translation());
-      installFrame(match, frame);
+      const round = match;
+      advancePositions(round, () => installFrame(round, frame));
       playEffects(frame.effects);
-      updateHud();
     }
     if (performance.now() - network.lastFrameTime > 14000 && match.result === undefined) {
       match.result = null;
       showResult(true);
     }
+  }
+
+  function frameCombat(round: Match) {
+    const points = round.fighters.filter(f => !f.eliminated).map(f => f.body.translation()).filter(p => p.y > -.25);
+    if (!points.length) return;
+    const own = round.fighters[seat];
+    const local = own.body.translation();
+    const wide = T.MathUtils.smoothstep(camera.aspect, .62, 1.28);
+    const radius = 8.5 + wide * 28;
+    const followLocal = !own.eliminated && local.y > -.25;
+    const group = followLocal && wide < 1 ? points.filter(p => Math.hypot(p.x - local.x, p.z - local.z) <= radius) : points;
+    const bounds = new T.Box3().setFromPoints(group.map(p => new T.Vector3(p.x, 0, p.z)));
+    bounds.getCenter(target);
+    if (followLocal) target.lerp(new T.Vector3(local.x, 0, local.z), .64 * (1 - wide));
+    target.y = 1.05;
+    const sin = .54, cos = Math.sqrt(1 - sin * sin);
+    const fov = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    const clearance = round.arena === 'turbine' ? 0 : round.arena === 'dock' ? .9 : 3.8;
+    let distance = 14.5 + clearance * wide;
+    for (const point of group) {
+      const dx = point.x - target.x, dy = point.y + .2 - target.y, dz = point.z - target.z;
+      const depth = dy * sin + dz * cos;
+      const horizontal = (Math.abs(dx) + .95) / (fov * camera.aspect * .91);
+      const vertical = (Math.abs(dy * cos - dz * sin) + .95) / (fov * .67);
+      distance = Math.max(distance, depth + Math.max(horizontal, vertical));
+    }
+    desired.set(target.x, target.y + distance * sin, target.z + distance * cos);
   }
 
   function render(dt: number) {
@@ -464,20 +506,11 @@ async function boot() {
       camera.position.copy(desired);
       wasOpening = true;
     } else if (match) {
-      const points = match.fighters.filter(f => !f.eliminated).map(f => f.body.translation());
-      const center = points.reduce<T.Vector3>((v, p) => v.set(v.x + p.x, 0, v.z + p.z), target.set(0, 0, 0));
-      center.divideScalar(Math.max(1, points.length));
-      const spread = Math.max(0, ...points.map(p => Math.hypot(p.x - center.x, p.z - center.z)));
-      const own = match.fighters[seat].body.translation();
-      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), match.arena === 'turbine' ? .19 : .06);
-      center.y = .76;
-      const pull = Math.min(13.5, spread * .93) + Math.max(0, 1.4 - camera.aspect) * 5;
-      const sceneryClearance = match.arena === 'turbine' ? 0 : match.arena === 'dock' ? .9 : 3.8;
-      desired.set(center.x * .64, 8.5 + pull * .72 + sceneryClearance * .52, center.z + 12.2 + pull + sceneryClearance);
-      if (frameNewRound) {
+      frameCombat(match);
+      if (snapCamera) {
         camera.position.copy(desired);
         tracked.copy(target);
-        frameNewRound = false;
+        snapCamera = false;
       }
       models.forEach((model, index) => {
         const f = match!.fighters[index], p = f.body.translation();
@@ -496,6 +529,7 @@ async function boot() {
         const ring = rings[index];
         ring.position.set(smooth.x, .026, smooth.z);
         ring.visible = f.grounded && !f.eliminated;
+        ring.material.color.setHex(f.spawnShield > match!.tick ? 0x8be4f3 : index === seat ? 0xffe09b : 0xe18b66);
         ring.material.opacity = index === seat || f.guard ? .95 : .56;
         model.skeleton.visible = model.root.visible && inspection && bones.checked;
       });
@@ -538,9 +572,10 @@ async function boot() {
       if (active()) {
         if (network && !network.host) advanceRemote();
         else {
-          accumulator += dt;
+          accumulator += Math.min(.25, wall);
           while (accumulator >= STEP) { step(); accumulator -= STEP; }
         }
+        updateHud();
       } else if (match && match.result !== undefined && finish.hidden) {
         finishTime += dt;
         if (network?.host && publishedFinish && Math.floor(finishTime * 10) !== Math.floor((finishTime - dt) * 10))
@@ -557,7 +592,9 @@ async function boot() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight, false);
+    if (match) snapCamera = true;
   }
+  document.addEventListener('visibilitychange', () => { last = performance.now(); accumulator = 0; });
   resize();
   addEventListener('resize', resize);
   camera.position.set(.20, 2.57, 7.8);
@@ -572,6 +609,12 @@ async function boot() {
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
     mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
+    screen: match?.fighters.map(f => {
+      const p = f.body.translation();
+      const projected = new T.Vector3(p.x, p.y + .2, p.z).project(camera);
+      return { x: projected.x, y: projected.y, lost: Boolean(f.eliminated) };
+    }),
+    seat,
   }) });
 }
 

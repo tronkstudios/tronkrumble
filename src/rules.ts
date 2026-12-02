@@ -54,6 +54,7 @@ export function survivalResult(alive: readonly boolean[]) {
 }
 
 export const PARTY_SIZE = 8;
+export const SPAWN_SHIELD_TICKS = 40;
 export const modes = {
   survival: { name: 'Supervivencia', description: 'Gana el último luchador en pie.' },
   score: { name: 'Refriega', description: 'Reaparece y suma 5 eliminaciones antes que los demás.' },
