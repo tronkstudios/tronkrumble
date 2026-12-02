@@ -27,7 +27,7 @@ La prueba `blender -b --python-exit-code 1 -P scripts/check-bur.py` mide las sue
 
 ### Retratos e interfaz de combate
 
-Los nueve retratos 2D comparten un contorno y una iluminación cálida. Cada uno tiene encuadre y pose propios, renderizados desde el modelo original animado. Se reutilizan en la cuadrícula de selección, la ficha del luchador elegido y la interfaz de combate. Con Vite en modo desarrollo, `npm run portraits` regenera los WebP. También acepta identificadores concretos de luchadores.
+Los nueve retratos 2D son ilustraciones de cómic con sombras planas, contorno oscuro y paleta cálida. ImageGen usó los diseños originales como referencia. Los PNG maestros están en `art/portraits`. `npm run portraits` exporta los bustos de 384 × 416 para el selector y los primeros planos de 176 × 176 para la ficha y las barras de vida. También acepta identificadores concretos de luchadores.
 
 La vida propia aparece en una tarjeta amplia abajo a la izquierda. Los siete rivales usan tarjetas compactas arriba, en dos filas en formato estrecho. La interfaz muestra vida crítica, eliminaciones y la puntuación de Refriega. Playwright comprueba los retratos, el estado de las barras y su distribución en ambos formatos. Con `PLAY_TO_RESULT=1`, completa también una partida de Supervivencia y comprueba el resultado.
 

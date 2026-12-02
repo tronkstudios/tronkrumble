@@ -48,6 +48,6 @@ BASE_URL=http://localhost:4173 npm run capture
 
 En PowerShell, usa `$env:BASE_URL = "http://localhost:4173"` antes de los comandos npm. Abre `/?inspect` para abrir el vestíbulo de inspección, superponer los esqueletos y previsualizar los clips. `npm run bake` regenera los GLB animados mediante Blender 4.3.2. La marca del juego y su icono se pueden regenerar con `python scripts/brand.py` y Pillow.
 
-Regenera los retratos con `npm run portraits` mientras Vite está en modo desarrollo. Consulta [la configuración de Steam y Supabase](docs/online-steam.md) y [el documento maestro](docs/maestro.md) para el inventario de assets, las decisiones de combate, el estado del juego y los hitos de lanzamiento.
+Regenera los retratos y avatares WebP desde las ilustraciones de `art/portraits` con `npm run portraits`. Consulta [la configuración de Steam y Supabase](docs/online-steam.md) y [el documento maestro](docs/maestro.md) para el inventario de assets, las decisiones de combate, el estado del juego y los hitos de lanzamiento.
 
 Consulta [el traspaso técnico](docs/traspaso.md) al retomar el trabajo.

@@ -24,7 +24,8 @@ const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectEleme
 const mute = element<HTMLButtonElement>('mute'), again = element<HTMLButtonElement>('again');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const opening = createOpening(inspection || returningFromSteam(), reducedMotion);
-const portraitPath = (id: FighterId) => import.meta.env.BASE_URL + 'portraits/' + id + '.webp';
+const portraitPath = (id: FighterId, frame: 'bust' | 'icon' = 'bust') =>
+  import.meta.env.BASE_URL + 'portraits/' + id + (frame === 'icon' ? '-icon' : '') + '.webp';
 
 async function boot() {
   await RAPIER.init();
@@ -166,7 +167,7 @@ async function boot() {
     element('chosen').textContent = id.toUpperCase();
     const portrait = element('chosen-portrait');
     portrait.dataset.portrait = id;
-    portrait.querySelector('img')!.src = portraitPath(id);
+    portrait.querySelector('img')!.src = portraitPath(id, 'icon');
     element('style-a').textContent = profiles[id].label;
     try {
       const model = await loadFighter(id);
@@ -305,8 +306,8 @@ async function boot() {
       card.dataset.portrait = id;
       const portraitFrame = document.createElement('div');
       portraitFrame.className = 'portrait-frame';
-      const portrait = new Image(384, 416);
-      portrait.src = portraitPath(id);
+      const portrait = new Image(176, 176);
+      portrait.src = portraitPath(id, 'icon');
       portrait.alt = '';
       portraitFrame.append(portrait);
       const stats = document.createElement('div');

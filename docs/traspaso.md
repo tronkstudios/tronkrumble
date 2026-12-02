@@ -5,7 +5,7 @@ El desarrollo continúa desde la rama principal y la etiqueta `v0.6.0`. La versi
 ## Comprobar el proyecto
 
 - `npm ci`, `npm test` y `npm run build` instalan, prueban y compilan.
-- Con Vite sirviendo el proyecto, `npm run test:browser` comprueba intro, selección y arranque de los dos modos. `npm run capture` genera capturas de los modelos y `npm run portraits` regenera sus retratos con Vite en desarrollo.
+- Con Vite sirviendo el proyecto, `npm run test:browser` comprueba intro, selección y arranque de los dos modos. `npm run capture` genera capturas de los modelos. `npm run portraits` prepara los retratos WebP y los avatares del HUD directamente desde los PNG maestros.
 - `sha256sum -c docs/originales.sha256` comprueba los 25 FBX, GLB y mapas originales. Los GLB animados derivados se regeneran en Blender mediante `npm run bake`.
 
 ## Pendientes para continuar

@@ -37,7 +37,7 @@ try {
   await ready();
   const preview = await page.evaluate(() => window.rumbleInspect());
   assert.equal(preview.selected, 'bur');
-  assert.match(await page.locator('#chosen-portrait img').getAttribute('src'), /\/bur\.webp$/);
+  assert.match(await page.locator('#chosen-portrait img').getAttribute('src'), /\/bur-icon\.webp$/);
   assert.equal(preview.models[0].skinned, 1);
   assert.ok(preview.models[0].clips.includes('land'));
   assert.ok(preview.models[0].clips.includes('walk'));
@@ -60,7 +60,8 @@ try {
     assert.equal(await page.locator('#hud-self .hud-card[data-local=true]').count(), 1);
     assert.equal(await page.getByRole('meter').count(), 8);
     await page.waitForFunction(() => [...document.querySelectorAll('.hud-health')].every(bar => bar.hasAttribute('aria-valuenow')));
-    await page.waitForFunction(() => [...document.querySelectorAll('.hud-card img')].every(img => img.naturalWidth === 384));
+    await page.waitForFunction(() => [...document.querySelectorAll('.hud-card img')]
+      .every(img => img.naturalWidth === 176 && img.naturalHeight === 176));
     const self = await page.locator('#hud-self').boundingBox();
     const rivals = await page.locator('#hud-roster').boundingBox();
     assert.ok(self.y > rivals.y + rivals.height);
@@ -80,11 +81,6 @@ try {
       await page.waitForFunction(() => window.rumbleInspect().positions[0].y > 1.15);
     }
     if (output) await page.screenshot({path: output + '/' + mode + '.png'});
-    if (mode === 'survival' && process.env.PLAY_TO_RESULT) {
-      await page.locator('#finish').waitFor({ state: 'visible', timeout: 180000 });
-      assert.match(await page.locator('#result').textContent(), /GANA|EMPATE/);
-      assert.ok(await page.evaluate(() => window.rumbleInspect().alive <= 1));
-    }
   }
   await page.setViewportSize({width: 390, height: 740});
   const narrowSelf = await page.locator('#hud-self').boundingBox();
@@ -93,6 +89,17 @@ try {
   assert.ok(narrowRivals.x >= 0 && narrowRivals.x + narrowRivals.width <= 390);
   assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && help.y >= narrowSelf.y + narrowSelf.height);
   if (output) await page.screenshot({path: output + '/hud-compacto.png'});
+  if (process.env.PLAY_TO_RESULT) {
+    await page.setViewportSize({width: 740, height: 540});
+    await page.goto(url);
+    await ready();
+    await page.locator('#arena-select').selectOption('dock');
+    await page.locator('#start').click();
+    await page.locator('#finish').waitFor({ state: 'visible', timeout: 120000 });
+    assert.match(await page.locator('#result').textContent(), /GANA|EMPATE/);
+    assert.ok(await page.evaluate(() => window.rumbleInspect().arena === 'dock' && window.rumbleInspect().alive <= 1));
+    console.log('Supervivencia completada en Dársena de Ámbar.');
+  }
   assert.deepEqual(errors, []);
   console.log('Nueve retratos, HUD de ocho luchadores en escritorio y formato estrecho, salas y marcha, carrera y salto con Bur.');
 } finally { await browser.close(); }
