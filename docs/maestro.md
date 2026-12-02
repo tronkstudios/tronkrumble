@@ -1,5 +1,16 @@
 # TRONK RUMBLE · Documento maestro
 
+## Fútbol y Rey de la Colina
+
+Los dos modos por equipos tienen cuatro luchadores por lado y se juegan en las cinco arenas. Ambos admiten reapariciones y una ronda de hasta 150 segundos. La victoria al final del tiempo favorece al equipo con mayor puntuación y el empate se conserva cuando ambos puntúan igual.
+
+- Fútbol usa un balón dinámico de Rapier y porterías físicas. Los golpes básicos y fuertes producen remates distintos. Cuenta el cruce completo por debajo del larguero y entre los postes. El primer equipo en marcar tres goles gana. Los goles reinician el saque y el balón vuelve al centro cuando cae del escenario.
+- Rey de la Colina premia la superioridad dentro de la zona. La puntuación se detiene si hay el mismo número de luchadores de ambos equipos. Gana el primer equipo que acumula 25 segundos de control. En el Observatorio, el centro jugable se desplaza a un tramo del anillo con salidas equidistantes.
+
+El marcador y los anillos distinguen a Azul y Ámbar. Los bots de Fútbol se reparten entre el balón, el apoyo y la defensa. La migración `202612020002_team_modes.sql` añade ambos modos a las salas, y la prueba local verifica la creación y el inicio con ocho plazas. La validación con Supabase alojado y cuentas reales sigue pendiente.
+
+Las pruebas de simulación ejecutan ambos objetivos hasta el resultado en los cinco mapas. `npm run test:team-modes` abre ambos modos en Chromium y comprueba la puntuación y la salida al menú. Con `PLAY_TO_RESULT=1` también comprueba quién gana.
+
 ## En desarrollo · Cinco arenas para ocho luchadores
 
 | Arena | Planta y ambientación |

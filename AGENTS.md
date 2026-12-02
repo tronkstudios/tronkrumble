@@ -24,7 +24,7 @@ Consulta [el traspaso técnico](docs/traspaso.md) antes de continuar con Supabas
 
 ## Dársena de Ámbar
 
-Las cinco arenas comparten los dos modos de ocho luchadores. Actualiza `src/arenas.ts` al cambiar la planta o una salida. Caldera, Mercado y Observatorio exportan su escena en Blender con esa misma planta. Ejecuta `npm run test:arenas` para comprobar los GLB y el encuadre en Chromium. Mantén sincronizados los identificadores con la migración de selección de arenas en Supabase.
+Las cinco arenas comparten los cuatro modos de ocho luchadores. Actualiza `src/arenas.ts` al cambiar la planta o una salida y revisa los objetivos definidos en `src/objectives.ts`. Caldera, Mercado y Observatorio exportan su escena en Blender con esa misma planta. Ejecuta `npm run test:arenas` para comprobar los GLB y `npm run test:team-modes` para comprobar Fútbol y Rey de la Colina. Mantén sincronizados los identificadores de modos y mapas con Supabase.
 
 La prueba de arenas recorre las diez combinaciones y sale al menú desde Controles entre partidas. Conserva la comprobación de planta, altura y contacto para los saltos. En Refriega, la protección de reaparición se cancela al iniciar un ataque.
 

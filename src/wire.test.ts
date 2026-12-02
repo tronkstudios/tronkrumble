@@ -40,3 +40,18 @@ test('online messages validate bounded inputs and patch all eight fighters', () 
     assert.ok(b.fighters[1].body.isEnabled());
   } finally { a.world.free(); b.world.free(); }
 });
+
+test('football broadcast carries the ball and team goals', () => {
+  const a = new Match(roster.slice(0, PARTY_SIZE), 'football', 'observatory');
+  const b = new Match(roster.slice(0, PARTY_SIZE), 'football', 'observatory');
+  try {
+    a.objective!.points[1] = 2;
+    a.objective!.ball!.setTranslation({x: 2, y: 1, z: -7}, true);
+    const frame = readFrame(JSON.parse(JSON.stringify(snapshot(a, []))));
+    assert.ok(frame?.objective);
+    installFrame(b, frame);
+    assert.deepEqual(b.objective!.points, [0, 2]);
+    assert.deepEqual(b.objective!.ball!.translation(), a.objective!.ball!.translation());
+    assert.equal(readFrame({ ...frame, objective: { ...frame.objective, points: [0, -1] } }), undefined);
+  } finally { a.world.free(); b.world.free(); }
+});

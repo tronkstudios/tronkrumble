@@ -12,7 +12,8 @@
     "bake": "blender -b --python-exit-code 1 -P scripts/animate.py",
     "preview": "vite preview",
     "portraits": "node scripts/portraits.mjs",
-    "test:arenas": "node scripts/arenas.mjs"
+    "test:arenas": "node scripts/arenas.mjs",
+    "test:team-modes": "node scripts/team-modes.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",

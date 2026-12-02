@@ -211,6 +211,12 @@ h1 img { width: min(100%, 290px); }
 #round-arena { margin: .13rem 0 0; text-transform: none; color: #edbe9c; font: 500 .65rem/1.1 Barlow, sans-serif; letter-spacing: 0; }
 #round-info { color: #ffd089; }
 #hud-roster { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .4rem; width: min(100%,1040px); margin: 0 auto; }
+.team-score { display: flex; justify-content: center; gap: .38rem; margin: 0 0 .45rem; }
+.team-score span { display: flex; gap: .55rem; min-width: 6rem; justify-content: space-between; padding: .18rem .63rem; background: #261917f5; color: var(--team); border: 1px solid currentColor; border-radius: 3px; font: 700 .88rem/1.1 var(--display); text-transform: uppercase; }
+[data-team="0"] { --team: #83caff; }
+[data-team="1"] { --team: #ffba68; }
+.hud-card[data-team] { border-left: 2px solid var(--team); }
+.hud-card[data-team] .hud-status { color: var(--team); }
 #hud-self { position: fixed; left: clamp(.75rem,4vw,3rem); bottom: clamp(.85rem,3vh,1.6rem); width: clamp(240px,27vw,350px); }
 .hud-card {
   --pv: #ff9a65;

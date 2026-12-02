@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { arenas, arenaSteering, arenaSupports, dock, type ArenaId } from './arenas';
 import { Match, neutral, type MoveInput } from './match';
-import { attackSpec, BODY_HEIGHT, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT, SPAWN_SHIELD_TICKS } from './rules';
+import { BALL_RADIUS, GOAL_HALF_WIDTH, GOAL_HEIGHT, HILL_RADIUS } from './objectives';
+import { attackSpec, BODY_HEIGHT, GOAL_TARGET, HILL_TARGET, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT, SPAWN_SHIELD_TICKS } from './rules';
 
 await RAPIER.init();
 const act = (action: MoveInput['action']): MoveInput => ({ ...neutral, action });
@@ -236,5 +237,80 @@ test('sprint accelerates beyond walking and guard cancels it', () => {
     assert.equal(bur.sprinting, true);
     match.step([{ ...neutral, x: 1, sprint: true, guard: true }, neutral]);
     assert.equal(bur.sprinting, false);
+  } finally { match.world.free(); }
+});
+
+for (const arena of Object.keys(arenas) as ArenaId[]) {
+  test(`football and hill have supported starts and complete on ${arena}`, () => {
+    for (const mode of ['football', 'hill'] as const) {
+      const match = new Match(roster.slice(0, PARTY_SIZE), mode, arena);
+      try {
+        const objective = match.objective!;
+        for (const { body } of match.fighters) {
+          const { x, z } = body.translation();
+          assert.ok(arenaSupports(arena, x, z), 'all eight spawns support a fighter');
+        }
+        for (const z of [-HILL_RADIUS, 0, HILL_RADIUS]) assert.ok(arenaSupports(arena, 0, objective.field.z + z));
+        for (let i = 0; i < ROUND_LIMIT && match.result === undefined; i++) {
+          match.step([neutral]);
+          match.events.length = 0;
+        }
+        assert.ok(objective.points.some(value => value > 0), 'bots score with one idle human');
+        assert.ok(match.result === 0 || match.result === 4 || match.result === null);
+      } finally { match.world.free(); }
+    }
+  });
+}
+
+test('football requires crossing between the posts below the bar and ends on the third goal', () => {
+  const match = new Match(roster.slice(0, PARTY_SIZE), 'football');
+  try {
+    const objective = match.objective!;
+    const ball = objective.ball!;
+    const inputs = match.fighters.map(() => neutral);
+    const shoot = (y: number, z: number) => {
+      ball.setTranslation({ x: objective.field.goalX + BALL_RADIUS - .08, y, z }, true);
+      ball.setLinvel({ x: 12, y: 0, z: 0 }, true);
+      match.step(inputs);
+    };
+    shoot(GOAL_HEIGHT + .7, objective.field.z);
+    shoot(BALL_RADIUS, objective.field.z + GOAL_HALF_WIDTH + 1);
+    assert.deepEqual(objective.points, [0, 0]);
+    for (let i = 0; i < GOAL_TARGET; i++) shoot(BALL_RADIUS + .03, objective.field.z);
+    assert.deepEqual(objective.points, [GOAL_TARGET, 0]);
+    assert.equal(match.result, 0);
+    assert.equal(ball.translation().x, 0, 'ball returns to kickoff');
+  } finally { match.world.free(); }
+});
+
+test('a football attack kicks the ball and ignores a nearby teammate', () => {
+  const match = new Match(['bronko', 'pico', 'bur', 'rexx'], 'football');
+  try {
+    const positions = [-2, -1.05, 7, 9];
+    match.fighters.forEach(({ body }, i) => body.setTranslation({ x: positions[i], y: BODY_HEIGHT, z: 0 }, true));
+    const inputs = match.fighters.map(() => neutral);
+    for (let i = 0; i < 10; i++) match.step(inputs);
+    const ball = match.objective!.ball!;
+    const before = ball.translation().x;
+    match.step(inputs.map((input, i) => i === 0 ? act('jab') : input));
+    for (let i = 0; i < 15; i++) match.step(inputs);
+    assert.ok(ball.translation().x > before + .3);
+    assert.equal(match.fighters[1].hp, 100);
+  } finally { match.world.free(); }
+});
+
+test('a contested hill freezes scoring and control wins at the specified time', () => {
+  const match = new Match(['bronko', 'pico', 'bur', 'rexx'], 'hill', 'observatory');
+  try {
+    const objective = match.objective!;
+    const position = { x: 0, y: BODY_HEIGHT, z: objective.field.z };
+    const inside = { position, playing: true };
+    const outside = { position: { ...position, x: 8 }, playing: true };
+    objective.update(undefined, [inside, outside, inside, outside]);
+    assert.deepEqual(objective.points, [0, 0]);
+    assert.equal(objective.controller, null);
+    for (let i = 0; i < HILL_TARGET; i++) objective.update(undefined, [inside, inside, outside, inside]);
+    assert.deepEqual(objective.points, [HILL_TARGET, 0]);
+    assert.equal(objective.result(0, 4), 0);
   } finally { match.world.free(); }
 });

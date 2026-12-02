@@ -10,9 +10,10 @@ import { createEffects } from './effects';
 import { setupLobby } from './lobby';
 import { Match, type MoveInput, type Point } from './match';
 import { loadFighter, type FighterModel } from './models';
+import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
-import { modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, type FighterId, type ModeId } from './rules';
+import { modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
@@ -82,6 +83,8 @@ async function boot() {
     break: 'GUARDIA ROTA', dodge: '', jump: '', ko: '¡KO!', fall: '¡FUERA!', swing: '' };
   let match: Match | undefined, network: NetworkRound | undefined, roomCode: string | undefined;
   let models: FighterModel[] = [];
+  let objectiveArt: ReturnType<typeof createObjectiveArt> | undefined;
+  let announcedGoals: readonly number[] = [0, 0];
   let previousPositions: Point[] = [];
   let seat = 0;
   let chosen: FighterId = 'bronko';
@@ -245,6 +248,10 @@ async function boot() {
       roomCode = online?.code;
       seat = online?.you ?? 0;
       match = new Match(ids, gameMode, arena);
+      objectiveArt?.dispose();
+      objectiveArt = match.objective ? createObjectiveArt(match.objective) : undefined;
+      if (objectiveArt) scene.add(objectiveArt.root);
+      announcedGoals = [0, 0];
       showModels(loaded);
       previousPositions = match.fighters.map(f => f.body.translation());
       clearInput();
@@ -285,6 +292,8 @@ async function boot() {
     disconnect();
     match?.world.free();
     match = undefined;
+    objectiveArt?.dispose();
+    objectiveArt = undefined;
     showModels([]);
     finish.hidden = hud.hidden = help.hidden = true;
     menu.hidden = arenaCard.hidden = false;
@@ -302,12 +311,16 @@ async function boot() {
 
   let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; health?: number }[] = [];
   function buildHud(ids: FighterId[]) {
+    const round = match!;
+    element('team-score').hidden = !round.objective;
+    element('hud-roster').setAttribute('aria-label', round.objective ? 'Aliados y rivales' : 'Rivales');
     players = ids.map((id, i) => {
       const card = document.createElement('div');
       card.className = 'hud-card';
       const local = i === seat;
       card.dataset.local = String(local);
       card.dataset.portrait = id;
+      if (round.objective) card.dataset.team = String(teamOf(i, ids.length));
       const portraitFrame = document.createElement('div');
       portraitFrame.className = 'portrait-frame';
       const portrait = new Image(176, 176);
@@ -352,6 +365,7 @@ async function boot() {
     const round = match;
     if (!round) return;
     const competition = round.mode === 'score';
+    const objective = round.objective;
     round.fighters.forEach((fighter, index) => {
       const p = players[index];
       const health = fighter.eliminated ? 0 : fighter.hp;
@@ -364,23 +378,43 @@ async function boot() {
         p.card.toggleAttribute('data-critical', health > 0 && health <= 25);
       }
       p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
-      const state = competition ? fighter.score + ' KO' +
+      const state = competition || objective ? (competition ? fighter.score + ' KO' : teamNames[teamOf(index, round.fighters.length)]) +
         (index === seat && fighter.eliminated ? ' · Reapareces…' :
           index === seat && fighter.spawnShield > round.tick ? ' · Protección' : '') :
         fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
       if (p.status.textContent !== state) p.status.textContent = state;
     });
-    const ticks = competition ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
+    const ticks = competition || objective ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
     element('clock').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-    element('round-info').textContent = competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
+    element('round-info').textContent = objective
+      ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
+      : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
+    if (objective) {
+      const [blue, amber] = objective.points;
+      const football = objective.mode === 'football';
+      for (const [id, points] of [['blue-score', blue], ['amber-score', amber]] as const) {
+        const score = element(id);
+        const text = football ? String(points) : Math.floor(points / 60) + ' s';
+        if (score.textContent !== text) score.textContent = text;
+      }
+      if (football && (blue > announcedGoals[0] || amber > announcedGoals[1])) {
+        const team = blue > announcedGoals[0] ? 0 : 1;
+        callout.textContent = team === 0 ? '¡GOL DEL AZUL!' : '¡GOL DEL ÁMBAR!';
+        callout.dataset.tone = '';
+        messageTime = 1.15;
+        sound('heavy', 0);
+      }
+      if (football) announcedGoals = [blue, amber];
+    }
   }
   function showResult(disconnected = false) {
     if (!match) return;
     const winner = match.result;
-    element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : match.fighters[winner].id.toUpperCase() + ' GANA';
+    const winnerName = winner == null ? '' : match.objective ? teamNames[teamOf(winner, match.fighters.length)] : match.fighters[winner].id;
+    element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : winnerName.toUpperCase() + ' GANA';
     element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
-      : match.mode === 'score' ? 'Puntuación final de Refriega.' : 'Fin de Supervivencia.';
+      : 'Fin de ' + modes[match.mode].name + '.';
     again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
     finish.hidden = false;
     help.hidden = true;
@@ -465,6 +499,12 @@ async function boot() {
 
   function frameCombat(round: Match) {
     const points = round.fighters.filter(f => !f.eliminated).map(f => f.body.translation()).filter(p => p.y > -.25);
+    const ball = round.objective?.ball?.translation();
+    if (ball && ball.y > 0) points.push(ball);
+    if (round.objective?.mode === 'football' && camera.aspect >= 1.28) {
+      const { goalX, z } = round.objective.field;
+      points.push({ x: -goalX, y: 1, z }, { x: goalX, y: 1, z });
+    }
     if (!points.length) return;
     const own = round.fighters[seat];
     const local = own.body.translation();
@@ -529,7 +569,8 @@ async function boot() {
         const ring = rings[index];
         ring.position.set(smooth.x, .026, smooth.z);
         ring.visible = f.grounded && !f.eliminated;
-        ring.material.color.setHex(f.spawnShield > match!.tick ? 0x8be4f3 : index === seat ? 0xffe09b : 0xe18b66);
+        const color = match!.objective ? teamColors[teamOf(index, models.length)] : index === seat ? 0xffe09b : 0xe18b66;
+        ring.material.color.setHex(f.spawnShield > match!.tick ? 0xdeffff : color);
         ring.material.opacity = index === seat || f.guard ? .95 : .56;
         model.skeleton.visible = model.root.visible && inspection && bones.checked;
       });
@@ -560,6 +601,7 @@ async function boot() {
       shake = Math.max(0, shake - dt);
     }
     scenery.update(reducedMotion ? 0 : dt);
+    objectiveArt?.update();
     effects.update(dt);
     renderer.render(scene, camera);
   }
@@ -615,6 +657,7 @@ async function boot() {
       return { x: projected.x, y: projected.y, lost: Boolean(f.eliminated) };
     }),
     seat,
+    objective: match?.objective && { points: [...match.objective.points], ball: match.objective.ball?.translation(), controller: match.objective.controller },
   }) });
 }
 

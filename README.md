@@ -1,9 +1,11 @@
 # TRONK RUMBLE
 
-Versión 0.6 de **TRONK RUMBLE**. Elige entre nueve luchadores y disputa partidas de ocho plazas. Supervivencia y Refriega comparten cinco arenas, **La Turbina**, **Dársena de Ámbar**, **Caldera del Sol**, **Mercado del Vendaval** y **Observatorio del Eclipse**.
+Versión 0.6 de **TRONK RUMBLE**. Elige entre nueve luchadores y disputa partidas de ocho plazas. Los cuatro modos comparten cinco arenas, **La Turbina**, **Dársena de Ámbar**, **Caldera del Sol**, **Mercado del Vendaval** y **Observatorio del Eclipse**.
 
 - **Supervivencia** · Gana el último luchador en pie.
 - **Refriega** · Reaparece tras caer. Gana quien consiga cinco eliminaciones o lidere al terminar los 150 segundos. Si los mejores puntúan igual, hay empate.
+- **Fútbol** · Dos equipos de cuatro. Empuja el balón o remata con J o K. Gana el primer equipo en marcar tres goles o el que lidere al terminar los 150 segundos.
+- **Rey de la Colina** · Dos equipos de cuatro. El equipo con más luchadores dentro de la zona acumula tiempo. Gana al sumar 25 segundos de control o al liderar cuando acaba la ronda.
 
 **Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. Al crearla, el anfitrión fija el modo y la arena seleccionados en el menú. La conexión online requiere un proyecto Supabase configurado con las migraciones de este repositorio.
 

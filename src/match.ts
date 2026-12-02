@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { arenaSteering, arenaSupports, dock, dockFloors, footprints, type ArenaId } from './arenas';
+import { HILL_RADIUS, Objective } from './objectives';
+import { isTeamMode, teamOf } from './rules';
 import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPAWN_SHIELD_TICKS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
 export type Point = { x: number; y: number; z: number };
@@ -31,6 +33,7 @@ export class Match {
   readonly world = new RAPIER.World({ x: 0, y: -23, z: 0 });
   readonly floors: RAPIER.Collider[];
   readonly fighters: Fighter[];
+  readonly objective?: Objective;
   readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack }[] = [];
   tick = 0;
   result: number | null | undefined;
@@ -39,6 +42,7 @@ export class Match {
   constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine') {
     this.world.timestep = STEP;
     this.floors = this.createFloors();
+    if (isTeamMode(mode)) this.objective = new Objective(mode, arena, this.world);
     this.fighters = ids.map((id, index) => this.spawn(id, index, ids.length));
   }
 
@@ -57,6 +61,14 @@ export class Match {
   }
 
   private spawnPoint(index: number, total: number) {
+    if (this.objective) {
+      const team = teamOf(index, total);
+      const size = Math.ceil(total / 2);
+      const slot = index % size;
+      const { goalX, z } = this.objective.field;
+      return { x: (team === 0 ? -1 : 1) * goalX * (slot === 0 ? .43 : .65),
+        y: BODY_HEIGHT + .03, z: z + (slot === 0 ? 0 : (slot - 2) * 2.45) };
+    }
     if (this.arena !== 'turbine') {
       const spawns = this.arena === 'dock' ? dock.spawns : footprints[this.arena].spawns;
       const [x, z] = spawns[Math.floor(index * spawns.length / total)];
@@ -72,7 +84,7 @@ export class Match {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(point.x, point.y, point.z).lockRotations().setCcdEnabled(true));
     this.world.createCollider(RAPIER.ColliderDesc.capsule(.54, .40).setFriction(.13).setDensity(1), body);
-    return { id, body, hp: MAX_HP, stamina: 100, angle: Math.atan2(-point.x, -point.z),
+    return { id, body, hp: MAX_HP, stamina: 100, angle: Math.atan2(-point.x, (this.objective?.field.z ?? 0) - point.z),
       grounded: false, guard: false, sprinting: false, recoil: 0, lockedUntil: 0, score: 0, respawnAt: 0, spawnShield: 0 };
   }
 
@@ -84,7 +96,10 @@ export class Match {
     if (f.eliminated) return;
     if (f.move && this.tick >= f.move.ends) f.move = undefined;
     const pos = f.body.translation();
-    const target = rival?.body.translation() ?? { x: 0, y: 0, z: 0 };
+    const ball = this.objective?.ball?.translation();
+    const nearBall = ball && (input.action === 'jab' || input.action === 'heavy') &&
+      Math.hypot(ball.x - pos.x, ball.y - pos.y, ball.z - pos.z) < 3.2;
+    const target = (nearBall ? ball : rival?.body.translation()) ?? { x: 0, y: 0, z: 0 };
     const vel = f.body.linvel();
     const ray = new RAPIER.Ray(pos, { x: 0, y: -1, z: 0 });
     const overFloor = arenaSupports(this.arena, pos.x, pos.z);
@@ -137,7 +152,7 @@ export class Match {
       z: b.z + (dz * speed - b.z) * .24 * air }, true);
   }
 
-  private attack(f: Fighter) {
+  private attack(f: Fighter, index: number) {
     const move = f.move;
     if (!move || f.eliminated || (move.kind !== 'jab' && move.kind !== 'heavy')) return;
     const age = this.tick - move.since;
@@ -145,8 +160,21 @@ export class Match {
     if (age === spec.active) this.emit('swing', f, f.angle, move.kind);
     if (move.landed || age < spec.active || age >= spec.end) return;
     const point = f.body.translation();
-    const candidates = this.fighters.flatMap(other => {
-      if (other === f || other.eliminated || this.tick < other.spawnShield) return [];
+    const ball = this.objective?.ball;
+    if (ball) {
+      const p = ball.translation();
+      const dx = p.x - point.x, dz = p.z - point.z, length = Math.hypot(dx, dz);
+      if (length > .01 && length <= spec.reach && Math.abs(p.y - point.y) < 1.3 && inArc(dx, dz, f.angle, spec.arc)) {
+        const speed = move.kind === 'heavy' ? 21 : 12;
+        ball.setLinvel({ x: speed * dx / length, y: move.kind === 'heavy' ? 3.05 : 1.35, z: speed * dz / length }, true);
+        move.landed = true;
+        this.events.push({ kind: move.kind, point: p, angle: f.angle, attack: move.kind });
+        return;
+      }
+    }
+    const candidates = this.fighters.flatMap((other, otherIndex) => {
+      if (other === f || other.eliminated || this.tick < other.spawnShield ||
+        (this.objective && teamOf(index, this.fighters.length) === teamOf(otherIndex, this.fighters.length))) return [];
       const y = other.body.translation();
       const dx = y.x - point.x, dz = y.z - point.z, distance = Math.hypot(dx, dz);
       if (distance > spec.reach || Math.abs(y.y - point.y) > 1.22 || !inArc(dx, dz, f.angle, spec.arc)) return [];
@@ -188,12 +216,13 @@ export class Match {
     }
   }
 
-  private nearest(fighter: Fighter) {
+  private nearest(fighter: Fighter, index: number) {
     const origin = fighter.body.translation();
     let closest: Fighter | undefined;
     let distance = Infinity;
-    for (const other of this.fighters) {
+    for (const [otherIndex, other] of this.fighters.entries()) {
       if (other === fighter || other.eliminated) continue;
+      if (this.objective && teamOf(index, this.fighters.length) === teamOf(otherIndex, this.fighters.length)) continue;
       const point = other.body.translation();
       if (point.y < 0 && origin.y >= 0) continue;
       const gap = Math.hypot(point.x - origin.x, point.y - origin.y, point.z - origin.z);
@@ -207,7 +236,43 @@ export class Match {
 
   private bot(index: number, rival: Fighter | undefined): MoveInput {
     const f = this.fighters[index], b = f.body.translation();
-    if (f.eliminated || !rival) return neutral;
+    if (f.eliminated) return neutral;
+    const objective = this.objective;
+    if (objective?.ball) {
+      const ball = objective.ball.translation();
+      const team = teamOf(index, this.fighters.length);
+      const sign = team === 0 ? 1 : -1;
+      const dx = ball.x - b.x, dz = ball.z - b.z;
+      const aim = objective.field.z - ball.z;
+      const shotZ = Math.max(-1, Math.min(1, aim / Math.max(2, objective.field.goalX - ball.x * sign)));
+      const length = Math.hypot(dx, dz);
+      if (length < 2.05 && dx * sign > .40 && Math.abs(dz / Math.abs(dx) - shotZ) < .57) {
+        return { ...neutral, action: 'heavy' };
+      }
+      const closer = this.fighters.filter((ally, slot) => {
+        if (ally === f || ally.eliminated || teamOf(slot, this.fighters.length) !== team) return false;
+        const p = ally.body.translation();
+        return p.y >= 0 && Math.hypot(p.x - ball.x, p.z - ball.z) < length;
+      }).length;
+      if (closer >= 2 && length > 2.3) {
+        const edge = objective.field.goalX * .78;
+        const lane = ball.z < objective.field.z ? 3.2 : -3.2;
+        const x = closer === 2 ? Math.max(-edge, Math.min(edge, ball.x + sign * 2.7)) : -sign * edge;
+        const z = objective.field.z + (closer === 2 ? lane : -lane * .45);
+        const target = arenaSupports(this.arena, x, z) ? { x, z } : { x, z: objective.field.z };
+        if (Math.hypot(target.x - b.x, target.z - b.z) < .6) return neutral;
+        return { ...this.steer(b, target), guard: false, sprint: false };
+      }
+      const behind = { x: ball.x - sign * 1.20, z: ball.z - shotZ * 1.20 };
+      const target = arenaSupports(this.arena, behind.x, behind.z) ? behind : ball;
+      return { ...this.steer(b, target), guard: false, sprint: length > 2.4 };
+    }
+    if (objective?.mode === 'hill' && (!rival || Math.hypot(b.x, b.z - objective.field.z) > HILL_RADIUS + .4)) {
+      const team = teamOf(index, this.fighters.length);
+      const slot = index % Math.ceil(this.fighters.length / 2);
+      return { ...this.steer(b, { x: (team === 0 ? -1 : 1) * .78, z: objective.field.z + (slot - 1.5) * .48 }), guard: false, sprint: true };
+    }
+    if (!rival) return neutral;
     const radial = Math.hypot(b.x, b.z);
     const a = rival.body.translation(), x = a.x - b.x, z = a.z - b.z;
     const range = Math.hypot(x, z);
@@ -215,7 +280,7 @@ export class Match {
       return { x: -b.x, z: -b.z, guard: false };
     }
     if (range > Math.min(1.86, 1.76 * profiles[f.id].reach)) {
-      return { ...(this.arena === 'turbine' ? { x, z } : arenaSteering(this.arena, b, a)), guard: false, sprint: range > 3 };
+      return { ...this.steer(b, a), guard: false, sprint: range > 3 };
     }
     if (this.tick < (this.botDecision[index] ?? index * 6) || f.move) return neutral;
     this.botDecision[index] = this.tick + 31 + (Math.floor(this.tick / 8 + index * 17) % 25);
@@ -223,16 +288,27 @@ export class Match {
     return { ...neutral, action: pattern < 3 ? 'heavy' : pattern === 4 && rival.move?.kind === 'heavy' ? 'parry' : 'jab' };
   }
 
+  private steer(from: Point, to: Pick<Point, 'x' | 'z'>) {
+    return this.arena === 'turbine' ? { x: to.x - from.x, z: to.z - from.z } : arenaSteering(this.arena, from, to);
+  }
+
   private respawn(fighter: Fighter, index: number) {
     const threats = this.fighters.filter(other => other !== fighter && !other.eliminated).map(other => other.body.translation());
     const total = this.fighters.length;
     const clearance = (point: Point) => Math.min(...threats.map(p => Math.hypot(p.x - point.x, p.z - point.z)));
-    const points = this.fighters.map((_, slot) => this.spawnPoint((slot + index) % total, total));
-    const at = points.sort((a, b) => clearance(b) - clearance(a))[0];
+    const points = this.fighters.flatMap((_, slot) => {
+      const seat = (slot + index) % total;
+      return this.objective && teamOf(seat, total) !== teamOf(index, total) ? [] : [this.spawnPoint(seat, total)];
+    });
+    const at = this.mode === 'football' ? this.spawnPoint(index, total) : points.sort((a, b) => clearance(b) - clearance(a))[0];
+    this.place(fighter, at);
+  }
+
+  private place(fighter: Fighter, at: Point) {
     fighter.body.setTranslation(at, true);
     fighter.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     fighter.body.setEnabled(true);
-    Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, -at.z), guard: false, grounded: false, sprinting: false,
+    Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, (this.objective?.field.z ?? 0) - at.z), guard: false, grounded: false, sprinting: false,
       eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + SPAWN_SHIELD_TICKS, respawnAt: 0, lastHit: undefined });
   }
 
@@ -241,12 +317,13 @@ export class Match {
     this.tick++;
     const inputs = Array.isArray(first) ? first : [first as MoveInput, second];
     this.fighters.forEach((f, index) => {
-      if (this.mode === 'score' && f.eliminated && this.tick >= f.respawnAt) this.respawn(f, index);
-      const rival = this.nearest(f);
+      if (this.mode !== 'survival' && f.eliminated && this.tick >= f.respawnAt) this.respawn(f, index);
+      const rival = this.nearest(f, index);
       this.prepare(f, rival, inputs[index] ?? this.bot(index, rival));
     });
-    const candidates = this.fighters.map(fighter => this.attack(fighter));
+    const candidates = this.fighters.map((fighter, index) => this.attack(fighter, index));
     for (const hit of candidates) if (hit) this.resolve(hit);
+    const oldBall = this.objective?.ball?.translation();
     this.world.step();
     for (const f of this.fighters) {
       if (f.eliminated) continue;
@@ -260,6 +337,14 @@ export class Match {
       f.body.setEnabled(false);
       if (f.lastHit && this.tick - f.lastHit.tick < 240) this.fighters[f.lastHit.by].score++;
       this.emit(reason, f);
+    }
+    if (this.objective) {
+      const goal = this.objective.update(oldBall, this.fighters.map(f => ({ position: f.body.translation(), playing: !f.eliminated })));
+      this.result = this.objective.result(this.tick, this.fighters.length);
+      if (goal !== undefined && this.result === undefined) {
+        this.fighters.forEach((f, index) => this.place(f, this.spawnPoint(index, this.fighters.length)));
+      }
+      return;
     }
     this.result = this.mode === 'score' ? scoreResult(this.fighters.map(f => f.score), this.tick)
       : survivalResult(this.fighters.map(f => !f.eliminated));

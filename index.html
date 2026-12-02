@@ -45,6 +45,8 @@
             <legend id="queue-title">Modo de juego</legend>
             <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
             <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
+            <label><input type="radio" name="mode" value="football"><span><b>Fútbol</b><small>4 contra 4 · 3 goles</small></span></label>
+            <label><input type="radio" name="mode" value="hill"><span><b>Rey de la Colina</b><small>4 contra 4 · 25 s de control</small></span></label>
           </fieldset>
           <label class="arena-picker">Arena
             <select id="arena-select" aria-describedby="arena-description"></select>
@@ -67,6 +69,10 @@
           <span id="round-mode">Supervivencia</span>
           <div><time id="clock">00:00</time><p id="round-arena"></p></div>
           <span id="round-info"></span>
+        </div>
+        <div id="team-score" class="team-score" hidden aria-label="Marcador por equipos">
+          <span data-team="0">Azul <b id="blue-score">0</b></span>
+          <span data-team="1"><b id="amber-score">0</b> Ámbar</span>
         </div>
         <div id="hud-roster" role="group" aria-label="Rivales"></div>
         <div id="hud-self" role="group" aria-label="Tu luchador"></div>

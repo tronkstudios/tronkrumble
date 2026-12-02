@@ -58,14 +58,22 @@ export const SPAWN_SHIELD_TICKS = 40;
 export const modes = {
   survival: { name: 'Supervivencia', description: 'Gana el último luchador en pie.' },
   score: { name: 'Refriega', description: 'Reaparece y suma 5 eliminaciones antes que los demás.' },
+  football: { name: 'Fútbol', description: 'Golpea el balón. El primer equipo en marcar 3 goles gana.' },
+  hill: { name: 'Rey de la Colina', description: 'Domina la zona con tu equipo durante 25 segundos.' },
 } as const;
 export type ModeId = keyof typeof modes;
+export type TeamMode = 'football' | 'hill';
+export const isTeamMode = (mode: ModeId): mode is TeamMode => mode === 'football' || mode === 'hill';
+export const teamNames = ['Equipo Azul', 'Equipo Ámbar'] as const;
+export const teamOf = (index: number, total: number) => index < Math.ceil(total / 2) ? 0 : 1;
+export const GOAL_TARGET = 3;
+export const HILL_TARGET = 25 * 60;
 export const SCORE_GOAL = 5;
 export const ROUND_LIMIT = 150 * 60;
 
-export function scoreResult(scores: readonly number[], tick: number) {
+export function scoreResult(scores: readonly number[], tick: number, goal = SCORE_GOAL, limit = ROUND_LIMIT) {
   const best = Math.max(...scores);
-  if (best < SCORE_GOAL && tick < ROUND_LIMIT) return undefined;
+  if (best < goal && tick < limit) return undefined;
   const winners = scores.flatMap((score, index) => score === best ? [index] : []);
   return winners.length === 1 ? winners[0] : null;
 }
