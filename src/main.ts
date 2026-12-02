@@ -1,6 +1,8 @@
 import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createArena } from './arena';
+import { arenas, type ArenaId } from './arenas';
+import { createDock, disposeScenery, type ArenaScenery } from './dock';
 import { sound, toggleMute, unlock } from './audio';
 import { createEffects } from './effects';
 import { setupLobby } from './lobby';
@@ -16,12 +18,14 @@ const menu = element('menu'), hud = element('hud'), finish = element('finish'), 
 const status = element('status'), startButton = element<HTMLButtonElement>('start');
 const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
 const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
+const arenaSelect = element<HTMLSelectElement>('arena-select');
 const inspection = new URLSearchParams(location.search).has('inspect');
 const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
 const mute = element<HTMLButtonElement>('mute'), again = element<HTMLButtonElement>('again');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const opening = createOpening(inspection || returningFromSteam(), reducedMotion);
-const portraitPath = (id: FighterId) => import.meta.env.BASE_URL + 'portraits/' + id + '.webp';
+const portraitPath = (id: FighterId, frame: 'bust' | 'icon' = 'bust') =>
+  import.meta.env.BASE_URL + 'portraits/' + id + (frame === 'icon' ? '-icon' : '') + '.webp';
 
 async function boot() {
   await RAPIER.init();
@@ -40,12 +44,27 @@ async function boot() {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.normalBias = .025;
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, far: 40 });
+  Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 15, bottom: -15, far: 40 });
   const bounce = new T.DirectionalLight(0xffad6a, 2.55);
   bounce.position.set(6, 4, -8);
   scene.add(sky, sun, bounce);
 
-  const updateArena = createArena(scene);
+  let scenery: ArenaScenery = createArena(scene);
+  let displayedArena: ArenaId | undefined = 'turbine';
+  function showArena(id: ArenaId) {
+    if (displayedArena === id) return scenery;
+    disposeScenery(scenery.root);
+    const next = id === 'dock' ? createDock(scene) : createArena(scene);
+    scenery = next;
+    displayedArena = id;
+    void scenery.ready?.catch(error => {
+      if (scenery !== next) return;
+      displayedArena = undefined;
+      status.textContent = 'No se pudo cargar el arte de la arena. Vuelve a seleccionarla.';
+      console.error(error);
+    });
+    return scenery;
+  }
   const effects = createEffects(scene, reducedMotion);
   const tracked = new T.Vector3(), target = new T.Vector3(), desired = new T.Vector3(), glove = new T.Vector3();
   const rings = Array.from({ length: PARTY_SIZE }, () => {
@@ -65,8 +84,10 @@ async function boot() {
   let seat = 0;
   let chosen: FighterId = 'bronko';
   let mode: ModeId = 'survival';
+  let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
+  let frameNewRound = false;
   let accumulator = 0, publishedFinish = false;
   let networkEvents: Match['events'] = [];
   let waitingSince = 0, lastHeartbeat = 0;
@@ -77,7 +98,8 @@ async function boot() {
     card.type = 'button';
     card.className = 'fighter-card';
     card.dataset.fighter = id;
-    const image = new Image(300, 330);
+    card.dataset.portrait = id;
+    const image = new Image(384, 416);
     image.src = portraitPath(id);
     image.alt = '';
     image.decoding = 'async';
@@ -95,8 +117,20 @@ async function boot() {
   document.querySelectorAll<HTMLInputElement>('#modes input').forEach(button => {
     button.onchange = () => { if (button.checked) mode = button.value as ModeId; };
   });
+  for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
+  function updateArenaChoice() {
+    const info = arenas[selectedArena];
+    element('arena-name').textContent = info.name;
+    element('arena-description').textContent = info.description;
+    showArena(selectedArena);
+  }
+  arenaSelect.onchange = () => {
+    selectedArena = arenaSelect.value as ArenaId;
+    updateArenaChoice();
+  };
+  updateArenaChoice();
   element('inspection').hidden = !inspection;
-  for (const name of ['idle', 'run', 'jump', 'land', 'block', 'parry', 'dodge', 'hurt', 'ko', 'jab', 'heavy']) {
+  for (const name of ['idle', 'walk', 'run', 'jump', 'land', 'block', 'parry', 'dodge', 'hurt', 'ko', 'jab', 'heavy']) {
     clip.add(new Option(name, name));
   }
   clip.onchange = () => { previewClip = clip.value; };
@@ -118,6 +152,7 @@ async function boot() {
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
     onlineButton.disabled = disabled;
+    arenaSelect.disabled = disabled;
     startButton.disabled = disabled || !previewReady;
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
@@ -130,6 +165,9 @@ async function boot() {
     status.textContent = 'Cargando luchador…';
     cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.fighter === id)));
     element('chosen').textContent = id.toUpperCase();
+    const portrait = element('chosen-portrait');
+    portrait.dataset.portrait = id;
+    portrait.querySelector('img')!.src = portraitPath(id, 'icon');
     element('style-a').textContent = profiles[id].label;
     try {
       const model = await loadFighter(id);
@@ -149,7 +187,7 @@ async function boot() {
   const keys = new Set<string>();
   const actions: Record<string, NonNullable<MoveInput['action']>> =
     { Space: 'jump', KeyJ: 'jab', KeyK: 'heavy', KeyL: 'dodge', KeyE: 'parry' };
-  const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', ...Object.keys(actions)]);
+  const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'ShiftLeft', 'ShiftRight', ...Object.keys(actions)]);
   let queued: MoveInput['action'];
   const active = () => match && match.result === undefined && (network || !bindings.open);
   addEventListener('keydown', event => {
@@ -167,13 +205,13 @@ async function boot() {
     const down = (key: string) => Number(keys.has(key));
     const action = queued;
     queued = undefined;
-    return { x: down('KeyD') - down('KeyA'), z: down('KeyS') - down('KeyW'), guard: keys.has('KeyQ'), action };
+    return { x: down('KeyD') - down('KeyA'), z: down('KeyS') - down('KeyW'), guard: keys.has('KeyQ'), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'), action };
   }
 
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
   const lobby = setupLobby(() => ({ fighter: chosen, mode }), async state => {
-    if (state.players.length !== PARTY_SIZE) throw Error('Se necesitan 8 luchadores.');
-    await launch(state.players.map(entry => entry.fighter), state.mode, state);
+    if (state.players.length !== PARTY_SIZE) throw Error('La sala debe estar completa para empezar.');
+    await launch(state.players.map(entry => entry.fighter), state.mode, 'turbine', state);
   });
   onlineButton.onclick = lobby.open;
 
@@ -183,13 +221,15 @@ async function boot() {
     network = undefined;
     roomCode = undefined;
   }
-  async function launch(ids: FighterId[], gameMode: ModeId, online?: Lobby) {
+  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby) {
     if (launching) return;
     launching = true;
     blockSelection(true);
     ++loadId;
-    status.textContent = 'Preparando a los 8 luchadores…';
+    status.textContent = 'Cargando partida…';
     try {
+      const stage = showArena(arena);
+      await stage.ready;
       const loaded = await Promise.all(ids.map(loadFighter));
       const connection = online ? await connectRound(online).catch(error => {
         loaded.forEach(model => model.skeleton.dispose());
@@ -200,7 +240,7 @@ async function boot() {
       network = connection;
       roomCode = online?.code;
       seat = online?.you ?? 0;
-      match = new Match(ids, gameMode);
+      match = new Match(ids, gameMode, arena);
       showModels(loaded);
       previousPositions = match.fighters.map(f => f.body.translation());
       clearInput();
@@ -208,11 +248,12 @@ async function boot() {
       arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
       hud.hidden = help.hidden = false;
-      help.textContent = 'WASD mover · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+      help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
       callout.dataset.tone = '';
       callout.textContent = '¡A LUCHAR!';
       messageTime = .9;
       finishTime = accumulator = 0;
+      frameNewRound = true;
       networkEvents = [];
       publishedFinish = false;
       waitingSince = online ? performance.now() : 0;
@@ -231,7 +272,7 @@ async function boot() {
     if (!previewReady || launching) return;
     void unlock();
     const gameMode = again ? match?.mode ?? mode : mode;
-    void launch(lineup(chosen), gameMode).catch(error => {
+    void launch(lineup(chosen), gameMode, again ? match?.arena ?? selectedArena : selectedArena).catch(error => {
       console.error(error);
       status.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
     });
@@ -243,6 +284,7 @@ async function boot() {
     match = undefined;
     finish.hidden = hud.hidden = help.hidden = true;
     menu.hidden = arenaCard.hidden = false;
+    updateArenaChoice();
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
     callout.textContent = '';
@@ -254,38 +296,72 @@ async function boot() {
   element('back').onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
-  let players: { card: HTMLElement; hp: HTMLMeterElement; score: HTMLElement }[] = [];
+  let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; health?: number }[] = [];
   function buildHud(ids: FighterId[]) {
     players = ids.map((id, i) => {
       const card = document.createElement('div');
       card.className = 'hud-card';
-      card.dataset.local = String(i === seat);
-      const portrait = new Image();
-      portrait.src = portraitPath(id);
+      const local = i === seat;
+      card.dataset.local = String(local);
+      card.dataset.portrait = id;
+      const portraitFrame = document.createElement('div');
+      portraitFrame.className = 'portrait-frame';
+      const portrait = new Image(176, 176);
+      portrait.src = portraitPath(id, 'icon');
       portrait.alt = '';
+      portraitFrame.append(portrait);
       const stats = document.createElement('div');
-      stats.className = 'stats';
+      stats.className = 'hud-stats';
+      const line = document.createElement('div');
+      line.className = 'hud-name';
       const name = document.createElement('b');
-      name.textContent = id.toUpperCase() + (i === seat ? ' · Tú' : '');
-      const hp = document.createElement('meter');
+      name.textContent = id.toUpperCase();
+      line.append(name);
+      if (local) {
+        const badge = document.createElement('span');
+        badge.className = 'hud-you';
+        badge.textContent = 'Tú';
+        line.append(badge);
+      }
+      const value = document.createElement('span');
+      value.className = 'hud-value';
+      value.setAttribute('aria-hidden', 'true');
+      line.append(value);
+      const hp = document.createElement('div');
+      hp.className = 'hud-health';
+      hp.setAttribute('role', 'meter');
       hp.setAttribute('aria-label', 'Vida de ' + id);
-      hp.max = 100;
-      const score = document.createElement('small');
-      stats.append(name, hp, score);
-      card.append(portrait, stats);
-      return { card, hp, score };
+      hp.setAttribute('aria-valuemin', '0');
+      hp.setAttribute('aria-valuemax', '100');
+      const status = document.createElement('small');
+      status.className = 'hud-status';
+      stats.append(line, hp, status);
+      card.append(portraitFrame, stats);
+      return { card, hp, value, status };
     });
-    element('hud-roster').replaceChildren(...players.map(p => p.card));
+    element('hud-self').replaceChildren(players[seat].card);
+    element('hud-roster').replaceChildren(...players.filter((_, i) => i !== seat).map(p => p.card));
     element('round-mode').textContent = modes[match!.mode].name;
+    element('round-arena').textContent = arenas[match!.arena].name;
   }
   function updateHud() {
     if (!match) return;
     const competition = match.mode === 'score';
     match.fighters.forEach((fighter, index) => {
       const p = players[index];
-      p.hp.value = fighter.eliminated ? 0 : fighter.hp;
-      p.card.dataset.eliminated = String(Boolean(fighter.eliminated));
-      p.score.textContent = competition ? fighter.score + ' KO' : '';
+      const health = fighter.eliminated ? 0 : fighter.hp;
+      if (p.health !== health) {
+        p.health = health;
+        const label = String(Math.round(health));
+        p.hp.setAttribute('aria-valuenow', label);
+        p.hp.style.setProperty('--health', health + '%');
+        p.value.textContent = label;
+        p.card.toggleAttribute('data-critical', health > 0 && health <= 25);
+      }
+      p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
+      const state = competition ? fighter.score + ' KO' :
+        fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
+      if (p.status.textContent !== state) p.status.textContent = state;
     });
     const ticks = competition ? Math.max(0, ROUND_LIMIT - match.tick) : match.tick;
     const seconds = Math.floor(ticks * STEP);
@@ -391,10 +467,16 @@ async function boot() {
       center.divideScalar(Math.max(1, points.length));
       const spread = Math.max(0, ...points.map(p => Math.hypot(p.x - center.x, p.z - center.z)));
       const own = match.fighters[seat].body.translation();
-      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), .19);
+      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), match.arena === 'dock' ? .06 : .19);
       center.y = .76;
-      const pull = Math.min(7.5, spread * .94) + Math.max(0, 1.4 - camera.aspect) * 5;
-      desired.set(center.x * .64, 8.5 + pull * .72, center.z + 12.2 + pull);
+      const pull = Math.min(13.5, spread * .93) + Math.max(0, 1.4 - camera.aspect) * 5;
+      const dockClearance = match.arena === 'dock' ? .9 : 0;
+      desired.set(center.x * .64, 8.5 + pull * .72 + dockClearance * .52, center.z + 12.2 + pull + dockClearance);
+      if (frameNewRound) {
+        camera.position.copy(desired);
+        tracked.copy(target);
+        frameNewRound = false;
+      }
       models.forEach((model, index) => {
         const f = match!.fighters[index], p = f.body.translation();
         const ratio = network && !network.host ? (performance.now() - network.lastFrameTime) / 84 : accumulator / STEP;
@@ -441,7 +523,7 @@ async function boot() {
       camera.rotateZ(Math.sin(performance.now() * .072) * shake * .07);
       shake = Math.max(0, shake - dt);
     }
-    updateArena(reducedMotion ? 0 : dt);
+    scenery.update(reducedMotion ? 0 : dt);
     effects.update(dt);
     renderer.render(scene, camera);
   }
@@ -484,10 +566,10 @@ async function boot() {
   if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips })),
+    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
-    moves: match?.fighters.map(f => f.move?.kind), fighters: match?.fighters.map(f => f.id),
-    mode: match?.mode, alive: match?.fighters.filter(f => !f.eliminated).length,
+    moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
+    mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
   }) });
 }
 

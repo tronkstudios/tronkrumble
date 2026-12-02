@@ -11,6 +11,14 @@ La identidad se vincula mediante Steam OpenID en un navegador. Cada SteamID veri
 
 El regreso contiene un identificador de un solo uso. Solo la sesión de navegador que inició el acceso conserva el verificador con el que puede canjearlo. La función rechaza el estado vencido y el canje repetido.
 
+## Alojamiento de las partidas
+
+El prototipo ejecuta la simulación Rapier en el equipo del anfitrión. Supabase autentica a los jugadores y transporta los mensajes. Supabase y Steam pueden prestar servicios de red mientras el anfitrión hace de servidor.
+
+Para el lanzamiento competitivo o el juego cruzado con navegador, la opción recomendada es ejecutar partidas en un servidor dedicado bajo control del estudio. Steamworks ofrece lobbies y Steam Datagram Relay para transporte compatible. El estudio elige y opera el alojamiento que ejecuta la simulación. El cliente web necesita un transporte compatible con navegador.
+
+[Documentación de red de Steamworks](https://partner.steamgames.com/doc/features/multiplayer/networking) · [Steam Datagram Relay](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay)
+
 ## Salas y publicación
 
 - Cada sala admite ocho cuentas distintas. El anfitrión puede iniciar al llenarse las ocho plazas. El combate espera señales de los siete participantes remotos antes de avanzar.

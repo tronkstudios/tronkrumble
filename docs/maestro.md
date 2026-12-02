@@ -1,5 +1,37 @@
 # TRONK RUMBLE · Documento maestro
 
+## En desarrollo · Dársena de Ámbar
+
+Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. La escena se modeló en Blender con una cubierta de madera texturizada, grúas arriostradas, faroles, barcazas y una costa rocosa. El juego carga la escena como un GLB agrupado por materiales y dibuja el agua en Three.js.
+
+Ambas arenas crecieron un 60 % en sus dimensiones horizontales. La Dársena ocupa aproximadamente 30 × 17 unidades y La Turbina tiene 27,2 unidades de diámetro. El selector muestra el mapa en 3D antes de la partida. La cámara encuadra el grupo de luchadores desde el primer fotograma de la ronda. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
+
+Bur apoya ambos pies al estar quieto. Sus ataques básicos y fuertes son patadas con recuperación. Los nueve luchadores tienen ciclos distintos de caminar y correr. Mantener Mayús con dirección activa la carrera. La cadencia de la animación responde a la velocidad en la simulación.
+
+### Flujo de arte para los mapas
+
+1. Ajusta la planta jugable con pruebas de Rapier. Para la Dársena, abre el [plano editable de Blender](../art/arenas/darsena-ambar.blend) con las plataformas, las ocho salidas y los volúmenes de referencia.
+2. Modela la ambientación en Blender. Tripo es una opción para generar piezas decorativas aisladas. Mantén una paleta y una escala coherentes entre piezas.
+3. En Blender, revisa escala, pivotes, UV y materiales y exporta cada pieza como GLB. Integra los GLB en Three.js y conserva las dimensiones del suelo en `src/arenas.ts`. Un elemento que pueda obstaculizar al jugador necesita su propio colisionador sencillo y una prueba.
+4. Comprueba la lectura del borde, la visibilidad de los ocho luchadores y el rendimiento desde la cámara real. Revisa los derechos de distribución de las piezas antes de incluirlas en Steam.
+
+La Dársena tiene una [fuente editable con todo su arte](../art/arenas/darsena-ambar-arte.blend) y un plano de colisiones separado. Para regenerarlos con las dimensiones del juego, ejecuta desde la raíz:
+
+```sh
+npx tsx scripts/dock-layout.ts > dock-layout.json
+blender -b --python-exit-code 1 -P scripts/dock-blockout.py -- dock-layout.json art/arenas/darsena-ambar.blend
+blender -b --python-exit-code 1 -P scripts/dock-art.py -- dock-layout.json art/arenas/darsena-ambar-arte.blend public/arenas/darsena-ambar.glb
+```
+
+La prueba `blender -b --python-exit-code 1 -P scripts/check-bur.py` mide las suelas en la malla exportada durante reposo, marcha, carrera y recuperación de ambos ataques. Las pruebas de Rapier ejecutan ambos modos hasta el resultado con ocho luchadores en cada arena.
+
+### Retratos e interfaz de combate
+
+Los nueve retratos 2D son ilustraciones de cómic con sombras planas, contorno oscuro y paleta cálida. ImageGen usó los diseños originales como referencia. Los PNG maestros están en `art/portraits`. `npm run portraits` exporta los bustos de 384 × 416 para el selector y los primeros planos de 176 × 176 para la ficha y las barras de vida. También acepta identificadores concretos de luchadores.
+
+La vida propia aparece en una tarjeta amplia abajo a la izquierda. Los siete rivales usan tarjetas compactas arriba, en dos filas en formato estrecho. La interfaz muestra vida crítica, eliminaciones y la puntuación de Refriega. Playwright comprueba los retratos, el estado de las barras y su distribución en ambos formatos. Con `PLAY_TO_RESULT=1`, completa también una partida de Supervivencia y comprueba el resultado.
+
+
 ## Corte 0.6 · Plantel, modos y salas de ocho
 
 El menú muestra retratos de los nueve luchadores, renderizados en Three.js a partir de las mismas mallas y poses del juego. En cada partida aparecen ocho participantes. Supervivencia elimina permanentemente durante la ronda y Refriega permite reaparecer, con victoria a cinco eliminaciones o por puntuación al terminar 150 segundos. Las caídas recientes tras un golpe cuentan para quien lo provocó. La pantalla de combate muestra las ocho vidas y las bajas o puntuaciones.
@@ -72,5 +104,5 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 - Conexión al proyecto Supabase alojado, prueba de Steam con cuentas reales, perfiles visibles, progresión y desbloqueos validados por un servidor de partida.
 - Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
 - Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
-- Cuatro arenas adicionales por cada modo vigente. La Turbina es la primera arena compartida de Supervivencia y Refriega. Los tres escenarios provisionales quedan documentados como prototipos históricos.
+- Tres arenas más por cada modo vigente y selección de mapas sincronizada en las salas online. La Turbina y Dársena de Ámbar comparten ambos modos contra la IA. Los tres escenarios provisionales quedan documentados como prototipos históricos.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.

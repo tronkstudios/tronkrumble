@@ -20,3 +20,13 @@ Las exportaciones de Blender incorporan apoyo de pies mediante cinemática inver
 El selector usa nueve retratos de los modelos originales. Supervivencia y Refriega empiezan con ocho plazas. La IA aporta siete rivales en partidas offline. Online utiliza códigos de sala y espera ocho conexiones verificadas. El acceso con Steam y las credenciales del servidor viven en la función de Supabase. Mantén las cuentas asociadas al SteamID confirmado y verifica la migración de salas antes de conectarla a un proyecto alojado.
 
 Consulta [el traspaso técnico](docs/traspaso.md) antes de continuar con Supabase, el logo oficial o la publicación en Steam.
+
+
+## Dársena de Ámbar
+
+La segunda arena comparte los modos de ocho luchadores contra la IA. Las dimensiones de su suelo y sus posiciones iniciales viven en `src/arenas.ts`. Las pruebas cubren el paso entre plataformas, la caída a un lado del puente y las dos reglas de victoria en ambas arenas. Para abrir el mapa en salas online, sincroniza el identificador de arena en Supabase antes de permitir que el anfitrión lo seleccione.
+
+
+La ambientación editable de Dársena está en `art/arenas/darsena-ambar-arte.blend`. Regenera el GLB tras cambiar el arte y comprueba su encuadre con ocho luchadores. Al retocar la postura de Bur, verifica las suelas deformadas del GLB durante reposo, marcha, carrera y recuperación de sus patadas.
+
+Los retratos del selector y de las barras se exportan desde las ilustraciones 2D de `art/portraits` con `npm run portraits`. Conserva la tarjeta propia separada de las siete rivales y verifica la legibilidad de ambas en escritorio y formato estrecho. El menú prescinde de subtítulos promocionales.

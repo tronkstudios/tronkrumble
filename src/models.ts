@@ -95,6 +95,7 @@ export async function loadFighter(id: FighterId) {
 
   return {
     root, skeleton, bones, skinned, clips: [...clips.keys()],
+    get activeClip() { return action?.getClip().name; },
     preview(dt: number, name = 'idle') { animate(name, dt); },
     stage(dt: number, phase: number) { animate('intro', dt, 1, phase); },
     handPosition(target: T.Vector3) { return rightHand?.getWorldPosition(target); },
@@ -106,7 +107,7 @@ export async function loadFighter(id: FighterId) {
       const speed = Math.hypot(v.x, v.z);
       const landed = airborne && f.grounded && !f.move;
       if (landed) landing = speed < 2.8 ? .22 : .12;
-      const running = !f.move && f.grounded && !f.guard && landing === 0 && speed > .7;
+      const traveling = !f.move && f.grounded && !f.guard && landing === 0 && speed > .7;
       airborne = !f.grounded;
       landing = Math.max(0, landing - dt);
       if (f.move) {
@@ -118,9 +119,12 @@ export async function loadFighter(id: FighterId) {
         animate('jump', dt, 1, arc);
       } else if (landing > 0) animate('land', dt, .22, .22 - landing);
       else if (f.guard) animate('block', dt);
-      else if (speed > .7) animate('run', dt, undefined, 0, 'run', Math.min(1.7, Math.max(.50, speed / 4.65)));
-      else animate('idle', dt);
-      const phase = running && action ? Math.floor(action.time / action.getClip().duration * 2) : -1;
+      else if (speed > .7) {
+        const gait = f.sprinting ? 'run' : 'walk';
+        const pace = Math.min(1.65, Math.max(.5, speed / (f.sprinting ? 6.4 : 2.85)));
+        animate(gait, dt, undefined, 0, gait, pace);
+      } else animate('idle', dt);
+      const phase = traveling && action ? Math.floor(action.time / action.getClip().duration * 2) : -1;
       const step = phase !== -1 && footPhase !== -1 && phase !== footPhase;
       footPhase = phase;
       return landed ? 'land' : step ? 'step' : undefined;

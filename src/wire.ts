@@ -3,7 +3,7 @@ import type { Match, MoveInput, Point } from './match';
 
 export type FrameFighter = {
   p: Point; v: Point; hp: number; stamina: number; angle: number; score: number;
-  guard: boolean; grounded: boolean; lost?: 'ko' | 'fall'; move?: { kind: Action; since: number; ends: number };
+  guard: boolean; grounded: boolean; sprinting?: boolean; lost?: 'ko' | 'fall'; move?: { kind: Action; since: number; ends: number };
 };
 export type Frame = { tick: number; ended: boolean; winner: number | null; fighters: FrameFighter[]; effects: Match['events'] };
 export type WireInput = MoveInput & { seq: number };
@@ -26,9 +26,10 @@ function point(value: unknown) {
 export function readInput(value: unknown): WireInput | undefined {
   const input = record(value);
   if (!input || !bounded(input.x, -1, 1) || !bounded(input.z, -1, 1) || typeof input.guard !== 'boolean'
+    || (input.sprint !== undefined && typeof input.sprint !== 'boolean')
     || !bounded(input.seq, 0, Number.MAX_SAFE_INTEGER) || !Number.isInteger(input.seq)
     || (input.action !== undefined && !moves.includes(String(input.action)))) return;
-  return { x: input.x, z: input.z, guard: input.guard, seq: input.seq, action: input.action as MoveInput['action'] };
+  return { x: input.x, z: input.z, guard: input.guard, sprint: input.sprint === true, seq: input.seq, action: input.action as MoveInput['action'] };
 }
 export function readFrame(value: unknown): Frame | undefined {
   const data = record(value);
@@ -41,6 +42,7 @@ export function readFrame(value: unknown): Frame | undefined {
     if (!f || !point(f.p) || !point(f.v) || !bounded(f.hp, 0, 100) || !bounded(f.stamina, 0, 100)
       || !bounded(f.angle, -Math.PI, Math.PI) || !bounded(f.score, 0, 999)
       || typeof f.grounded !== 'boolean' || typeof f.guard !== 'boolean'
+      || (f.sprinting !== undefined && typeof f.sprinting !== 'boolean')
       || (f.lost !== undefined && f.lost !== 'ko' && f.lost !== 'fall')) return;
     if (f.move !== undefined) {
       const move = record(f.move);
@@ -60,7 +62,7 @@ export function snapshot(match: Match, events: Match['events']): Frame {
     tick: match.tick, ended: match.result !== undefined, winner: match.result ?? null,
     fighters: match.fighters.map(f => ({
       p: f.body.translation(), v: f.body.linvel(), hp: f.hp, stamina: f.stamina, angle: f.angle, score: f.score,
-      guard: f.guard, grounded: f.grounded, lost: f.eliminated, move: f.move ? { ...f.move } : undefined,
+      guard: f.guard, grounded: f.grounded, sprinting: f.sprinting, lost: f.eliminated, move: f.move ? { ...f.move } : undefined,
     })),
     effects: events.slice(-100),
   };
@@ -73,6 +75,6 @@ export function installFrame(match: Match, frame: Frame) {
     f.body.setTranslation(source.p, true);
     f.body.setLinvel(source.v, true);
     Object.assign(f, { hp: source.hp, stamina: source.stamina, angle: source.angle, score: source.score,
-      guard: source.guard, grounded: source.grounded, eliminated: source.lost, move: source.move });
+      guard: source.guard, grounded: source.grounded, sprinting: source.sprinting === true, eliminated: source.lost, move: source.move });
   });
 }

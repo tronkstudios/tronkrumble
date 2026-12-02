@@ -1,8 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, STEP, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
+import { arenaSupports, dock, dockFloors, dockSteering, type ArenaId } from './arenas';
+import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
 export type Point = { x: number; y: number; z: number };
-export type MoveInput = { x: number; z: number; guard: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
+export type MoveInput = { x: number; z: number; guard: boolean; sprint?: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
 export const neutral: MoveInput = { x: 0, z: 0, guard: false };
 type Effect = 'jab' | 'heavy' | 'block' | 'parry' | 'break' | 'dodge' | 'jump' | 'ko' | 'fall' | 'swing';
 type Elimination = 'ko' | 'fall';
@@ -15,6 +16,7 @@ export interface Fighter {
   angle: number;
   guard: boolean;
   grounded: boolean;
+  sprinting: boolean;
   eliminated?: Elimination;
   move?: Move;
   recoil: number;
@@ -27,21 +29,29 @@ export interface Fighter {
 
 export class Match {
   readonly world = new RAPIER.World({ x: 0, y: -23, z: 0 });
-  readonly floor: RAPIER.Collider;
+  readonly floors: RAPIER.Collider[];
   readonly fighters: Fighter[];
   readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack }[] = [];
   tick = 0;
   result: number | null | undefined;
   private readonly botDecision: number[] = [];
 
-  constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival') {
+  constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine') {
     this.world.timestep = STEP;
-    this.floor = this.world.createCollider(RAPIER.ColliderDesc.cylinder(.58, RADIUS)
-      .setTranslation(0, -.58, 0).setFriction(.35));
+    this.floors = arena === 'dock'
+      ? dockFloors.map(floor => this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(floor.width / 2, dock.thickness / 2, floor.depth / 2)
+          .setTranslation(floor.x, -dock.thickness / 2, 0).setFriction(.35)))
+      : [this.world.createCollider(RAPIER.ColliderDesc.cylinder(.58, RADIUS)
+        .setTranslation(0, -.58, 0).setFriction(.35))];
     this.fighters = ids.map((id, index) => this.spawn(id, index, ids.length));
   }
 
   private spawnPoint(index: number, total: number) {
+    if (this.arena === 'dock') {
+      const [x, z] = dock.spawns[Math.floor(index * dock.spawns.length / total)];
+      return { x, y: BODY_HEIGHT + .03, z };
+    }
     const angle = -Math.PI / 2 + index * Math.PI * 2 / total;
     const ring = total === 2 ? 2.35 : RADIUS * .61;
     return { x: Math.sin(angle) * ring, y: BODY_HEIGHT + .03, z: Math.cos(angle) * ring };
@@ -53,7 +63,7 @@ export class Match {
       .setTranslation(point.x, point.y, point.z).lockRotations().setCcdEnabled(true));
     this.world.createCollider(RAPIER.ColliderDesc.capsule(.54, .40).setFriction(.13).setDensity(1), body);
     return { id, body, hp: MAX_HP, stamina: 100, angle: Math.atan2(-point.x, -point.z),
-      grounded: false, guard: false, recoil: 0, lockedUntil: 0, score: 0, respawnAt: 0, spawnShield: 0 };
+      grounded: false, guard: false, sprinting: false, recoil: 0, lockedUntil: 0, score: 0, respawnAt: 0, spawnShield: 0 };
   }
 
   private emit(kind: Effect, fighter: Fighter, angle = fighter.angle, attack?: Attack) {
@@ -66,11 +76,11 @@ export class Match {
     const pos = f.body.translation();
     const target = rival?.body.translation() ?? { x: 0, y: 0, z: 0 };
     const vel = f.body.linvel();
-    const radial = Math.hypot(pos.x, pos.z);
     const ray = new RAPIER.Ray(pos, { x: 0, y: -1, z: 0 });
-    f.grounded = vel.y <= .2 && this.floor.castRay(ray, BODY_HEIGHT + .13, true) >= 0;
+    f.grounded = vel.y <= .2 && this.floors.some(floor => floor.castRay(ray, BODY_HEIGHT + .13, true) >= 0);
     const available = !f.move && this.tick >= f.lockedUntil;
     f.guard = available && input.guard && f.stamina >= 1;
+    f.sprinting = false;
     const aim = Math.atan2(target.x - pos.x, target.z - pos.z);
     const length = Math.hypot(input.x, input.z);
     const dx = length ? input.x / length : 0;
@@ -103,9 +113,11 @@ export class Match {
     if (!f.guard && !f.move) f.stamina = Math.min(100, f.stamina + .38);
     if (this.tick < f.recoil || (f.move?.kind === 'dodge' && this.tick - f.move.since < 14)) return;
     const moving = f.guard ? .34 : f.move ? .18 : 1;
+    f.sprinting = f.grounded && moving === 1 && length > .01 && Boolean(input.sprint);
+    const pace = f.sprinting || (!f.grounded && Boolean(input.sprint)) ? SPRINT_MULTIPLIER : WALK_MULTIPLIER;
     const air = f.grounded ? 1 : .22;
-    const edge = radial > RADIUS && !f.grounded ? .38 : 1;
-    const speed = profiles[f.id].speed * moving * edge;
+    const edge = !f.grounded && !arenaSupports(this.arena, pos.x, pos.z) ? .38 : 1;
+    const speed = profiles[f.id].speed * pace * moving * edge;
     const b = f.body.linvel();
     f.body.setLinvel({ x: b.x + (dx * speed - b.x) * .24 * air, y: b.y,
       z: b.z + (dz * speed - b.z) * .24 * air }, true);
@@ -184,10 +196,12 @@ export class Match {
     const radial = Math.hypot(b.x, b.z);
     const a = rival.body.translation(), x = a.x - b.x, z = a.z - b.z;
     const range = Math.hypot(x, z);
-    if (radial > RADIUS - .85 && (range > 2.0 || x * b.x + z * b.z > 0)) {
+    if (this.arena === 'turbine' && radial > RADIUS - .85 && (range > 2.0 || x * b.x + z * b.z > 0)) {
       return { x: -b.x, z: -b.z, guard: false };
     }
-    if (range > Math.min(1.86, 1.76 * profiles[f.id].reach)) return { x, z, guard: false };
+    if (range > Math.min(1.86, 1.76 * profiles[f.id].reach)) {
+      return { ...(this.arena === 'dock' ? dockSteering(b, a) : { x, z }), guard: false, sprint: range > 3 };
+    }
     if (this.tick < (this.botDecision[index] ?? index * 6) || f.move) return neutral;
     this.botDecision[index] = this.tick + 31 + (Math.floor(this.tick / 8 + index * 17) % 25);
     const pattern = (Math.floor(this.tick / 29) + index * 2) % 5;
@@ -203,7 +217,7 @@ export class Match {
     fighter.body.setTranslation(at, true);
     fighter.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     fighter.body.setEnabled(true);
-    Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, -at.z), guard: false, grounded: false,
+    Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, -at.z), guard: false, grounded: false, sprinting: false,
       eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + 40, respawnAt: 0, lastHit: undefined });
   }
 
@@ -226,7 +240,7 @@ export class Match {
       if (!reason) continue;
       f.eliminated = reason;
       f.move = { kind: 'ko', since: this.tick, ends: this.tick + 34 };
-      f.guard = false;
+      f.guard = f.sprinting = false;
       f.respawnAt = this.tick + 105;
       f.body.setEnabled(false);
       if (f.lastHit && this.tick - f.lastHit.tick < 240) this.fighters[f.lastHit.by].score++;

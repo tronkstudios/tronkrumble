@@ -23,10 +23,9 @@
       <section id="menu" aria-labelledby="title">
         <div class="menu-brand">
           <h1 id="title"><img src="%BASE_URL%brand/rumble.png" alt="TRONK RUMBLE"></h1>
-          <p>Combate en arena <span></span> 8 luchadores</p>
         </div>
         <div class="setup roster-setup">
-          <div class="setup-top"><h2>Elige tu luchador</h2><span class="slash-mark" aria-hidden="true"></span></div>
+          <div class="setup-top"><h2>Elige tu luchador</h2></div>
           <div id="roster" role="group" aria-label="Luchadores"></div>
           <p id="status" role="status">Cargando luchador…</p>
         </div>
@@ -35,12 +34,22 @@
           <label>Clip <select id="clip"></select></label>
         </div>
         <section id="queue" class="setup" aria-labelledby="queue-title">
-          <div class="queue-fighter"><div><p>Tu luchador</p><strong id="chosen"></strong></div><span id="style-a"></span></div>
+          <div class="queue-fighter">
+            <div class="current-fighter">
+              <span id="chosen-portrait" class="portrait-frame" data-portrait="bronko"><img src="%BASE_URL%portraits/bronko-icon.webp" width="176" height="176" alt=""></span>
+              <div><p>Tu luchador</p><strong id="chosen"></strong></div>
+            </div>
+            <span id="style-a"></span>
+          </div>
           <fieldset id="modes">
             <legend id="queue-title">Modo de juego</legend>
             <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
             <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
           </fieldset>
+          <label class="arena-picker">Arena contra la IA
+            <select id="arena-select" aria-describedby="arena-description"></select>
+            <span id="arena-description"></span>
+          </label>
           <div class="queue-actions">
             <button id="online" type="button" class="quiet">Jugar online</button>
             <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
@@ -50,12 +59,17 @@
 
       <aside id="arena-card" class="arena-card">
         <span class="arena-icon" aria-hidden="true"><i></i></span>
-        <div><p>Arena de combate</p><strong>La Turbina</strong></div>
+        <div><p>Arena de combate</p><strong id="arena-name">La Turbina</strong></div>
       </aside>
 
       <section id="hud" hidden aria-label="Estado de la partida">
-        <div class="round"><span id="round-mode">Supervivencia</span><span id="clock">00:00</span><span id="round-info"></span></div>
-        <div id="hud-roster"></div>
+        <div class="round">
+          <span id="round-mode">Supervivencia</span>
+          <div><time id="clock">00:00</time><p id="round-arena"></p></div>
+          <span id="round-info"></span>
+        </div>
+        <div id="hud-roster" role="group" aria-label="Rivales"></div>
+        <div id="hud-self" role="group" aria-label="Tu luchador"></div>
       </section>
       <div id="callout" aria-hidden="true"></div>
       <p id="help" hidden></p>
@@ -73,6 +87,7 @@
       </section>
       <dialog id="online-lobby" aria-labelledby="online-title">
         <div class="bindings-head"><h2 id="online-title">Sala online</h2><button id="room-close" class="quiet" type="button">Cerrar</button></div>
+        <p class="lobby-arena">Arena online · La Turbina</p>
         <p id="lobby-message" role="status"></p>
         <button id="steam-login" type="button" class="action" hidden>Acceder con Steam <span aria-hidden="true">↗</span></button>
         <div id="room-actions" hidden>
@@ -97,6 +112,7 @@
           <thead><tr><th>Acción</th><th>Teclado</th></tr></thead>
           <tbody>
             <tr><th>Moverse</th><td><kbd>WASD</kbd></td></tr>
+            <tr><th>Correr</th><td><kbd>Mayús</kbd></td></tr>
             <tr><th>Saltar</th><td><kbd>Espacio</kbd></td></tr>
             <tr><th>Golpe básico</th><td><kbd>J</kbd></td></tr>
             <tr><th>Golpe fuerte</th><td><kbd>K</kbd></td></tr>

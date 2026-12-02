@@ -14,7 +14,7 @@ ROSTER = {
     "bronko": ("overhead", "R", .30, .65, .95),
     "pico": ("kick", "R", .14, 1.10, 1.16),
     "rusty": ("straight", "L", .25, .79, 1.13),
-    "bur": ("sweep", "L", .39, .55, .83),
+    "bur": ("kick", "L", .31, .68, .94),
     "rexx": ("hook", "R", .32, .91, 1.05),
     "krakx": ("elbow", "L", .42, .76, .93),
     "wartis": ("kick", "L", .21, 1.03, .91),
@@ -105,6 +105,7 @@ def bake(name, profile):
 
     # Bur's bind pose has asymmetric soles. Measure the skinned mesh to level his runway contacts.
     sole_offsets = {"L": 0.0, "R": 0.0}
+    sole_samples = {"L": [], "R": []}
     if name == "bur":
         sole_heights = {}
         for side in sole_offsets:
@@ -114,9 +115,11 @@ def bake(name, profile):
             for mesh in meshes:
                 groups = {group.index for group in mesh.vertex_groups if group.name in joint_names}
                 relative = rig.matrix_world.inverted() @ mesh.matrix_world
-                for vertex in mesh.data.vertices:
-                    if sum(link.weight for link in vertex.groups if link.group in groups) >= .5:
-                        heights.append(local_up.dot(relative @ vertex.co))
+                indices = [vertex.index for vertex in mesh.data.vertices
+                           if sum(link.weight for link in vertex.groups if link.group in groups) >= .62]
+                if indices:
+                    sole_samples[side].append((mesh, indices))
+                    heights.extend(local_up.dot(relative @ mesh.data.vertices[index].co) for index in indices)
             if heights:
                 sole_heights[side] = min(heights)
         if len(sole_heights) == 2:
@@ -138,29 +141,41 @@ def bake(name, profile):
             angles[side+"thigh"] = [.06, s * width * .25, 0]
             angles[side+"shin"] = [-.12, 0, 0]
         shift, drop, sway = .07, .065, sign * .025
+        if name == "bur":
+            drop += .138
+            shift = .015
+            sway = 0
+            angles["chest"] = [.036, 0, sign * .06]
         ankles = {side: ((.17 if side == lead else -.15) * (.8 + width), 0.0, 0.0)
                   for side in ("L", "R")}
         if kind == "idle":
             drop += .009 * wave
             sway += .012 * wave
             angles["chest"][0] += .022 * wave
-        elif kind == "run":
-            shift, drop, sway = .10, .145 + .043 * math.cos(2 * math.tau * t), .043 * wave
-            if name == 'bur':
+        elif kind in ("walk", "run"):
+            running = kind == "run"
+            stance = .47 if running else .63
+            shift = .14 if running else .034
+            drop = (.20 if running else .12) + (.038 if running else .020) * math.cos(2 * math.tau * t)
+            if name == "bur":
                 drop += .085
-            angles["hip"] = [0, -.044 * wave, -.16 * wave]
-            angles["chest"] = [.22, .06 * wave, .17 * wave]
+            sway = (.050 if running else .033) * wave
+            angles["hip"] = [0, -.044 * wave, (-.17 if running else -.10) * wave]
+            angles["chest"] = [.29 if running else .075, .05 * wave, (.17 if running else .10) * wave]
+            angles["head"] = [-.10 if running else -.025, 0, -.05 * wave]
             for side, side_phase in (("L", 0), ("R", .5)):
                 phase = (t + side_phase) % 1
-                travel = .53 * stride
-                if phase < .51:
-                    ankle, lift, toe_roll = travel * (1 - 2 * phase / .51), 0, -.19 * ease((phase-.33)/.18)
+                travel = (.66 if running else .41) * (.8 + stride * .22)
+                if phase < stance:
+                    ankle, lift = travel * (1 - 2 * phase / stance), 0
+                    toe_roll = -.12 * ease((phase - stance * .75) / (stance * .25))
                 else:
-                    progress = (phase-.51)/.49
+                    progress = (phase - stance) / (1 - stance)
                     ankle = travel * (2 * ease(progress) - 1)
-                    lift = .28 * math.sin(math.pi * progress) ** 1.35
-                    toe_roll = -.24 * math.cos(math.pi * progress)
-                ankles[side] = (ankle, lift + sole_offsets[side], toe_roll)
+                    step_height = .34 if running else (.21 if name == "bur" else .13)
+                    lift = step_height * math.sin(math.pi * progress) ** 1.4
+                    toe_roll = -.12 * (1 - ease(progress)) if name == "bur" else -.12 * math.cos(math.pi * progress)
+                ankles[side] = (ankle, lift, toe_roll)
         elif kind == "jump":
             tuck = envelope(t, .35, .59, 1)
             drop = 0
@@ -207,10 +222,13 @@ def bake(name, profile):
             angles["chest"] = [.13 + .18 * hit, -sign * .12 * hit, sign * (.53 * hit - .42 * windup)]
             angles["head"] = [-.05 - .17 * hit, 0, -sign * (.51 * hit - .42 * windup)]
             if style == "kick" and kind != "intro":
-                angles[lead+"thigh"][0] += (1.49 if heavy else 1.10) * hit + .46 * windup
-                angles[lead+"shin"][0] -= 1.08 * windup + .26 * hit
-                angles["chest"][0] -= .46 * hit
-                shift -= .20 * hit
+                lead_ankle, _, _ = ankles[lead]
+                extension = (1.02 if heavy else .84) * hit
+                ankle_lift = .28 * windup + (.76 if heavy else .54) * hit
+                ankles[lead] = (lead_ankle + .11 * windup + extension, ankle_lift, -.30 * hit)
+                angles["chest"][0] -= .38 * hit
+                shift -= .13 * hit
+                sway += sign * -.08 * (windup + hit)
             rear_ankle, _, _ = ankles[rear]
             ankles[rear] = (rear_ankle, 0, -.31 * hit)
             if kind == "intro":
@@ -225,11 +243,12 @@ def bake(name, profile):
         if side == lead:
             front += .075
             down += .075
-        if kind == "run":
+        if kind in ("walk", "run"):
+            running = kind == "run"
             phase = (t + (0 if side == "L" else .5)) % 1
-            front -= .36 * math.cos(math.tau * phase)
-            down -= .11 * math.sin(math.tau * phase)
-            lateral += .01
+            front = (.28 if running else .14) - (.42 if running else .23) * math.cos(math.tau * phase)
+            down = (-.56 if running else -.79) - .07 * math.sin(math.tau * phase)
+            lateral = .19
         elif kind == "jump":
             bent = envelope(t, .35, .59, 1)
             front += (.23 if side == lead else -.24) * bent
@@ -333,7 +352,44 @@ def bake(name, profile):
         fore.rotation_quaternion = Quaternion()
         chain_pose(upper, fore, hand, lambda root, length: root + length * goal, bend)
 
-    durations = {"idle": 76, "run": 24, "jump": 24, "land": 13, "block": 20, "parry": 18,
+    def apply_pose(kind, t):
+        offsets, body, ankles = pose(kind, t)
+        for key, bone in bones.items():
+            inverse = inverse_axes[key]
+            x, y, z = offsets.get(key, (0, 0, 0))
+            bone.rotation_mode = "QUATERNION"
+            bone.rotation_quaternion = (Quaternion(inverse @ up, z)
+                                        @ Quaternion(inverse @ forward, y)
+                                        @ Quaternion(inverse @ left, x))
+        hip.location = leg * (hip.bone.matrix_local.to_quaternion().inverted()
+                              @ (local_forward * body.x - local_up * body.y + local_left * body.z))
+        if kind not in ("jump", "ko"):
+            for side, (travel, lift, roll) in ankles.items():
+                leg_pose(side, travel, lift + sole_offsets[side], roll)
+        for side in ("L", "R"):
+            arm_pose(kind, t, side)
+
+    if all(sole_samples.values()):
+        inverse_world = rig.matrix_world.inverted()
+        for _ in range(6):
+            apply_pose("idle", 0)
+            bpy.context.view_layer.update()
+            graph = bpy.context.evaluated_depsgraph_get()
+            heights = {}
+            for side, entries in sole_samples.items():
+                samples = []
+                for mesh, indices in entries:
+                    model = mesh.evaluated_get(graph)
+                    relative = inverse_world @ model.matrix_world
+                    samples.extend(local_up.dot(relative @ model.data.vertices[index].co) for index in indices)
+                heights[side] = min(samples)
+            plane = min(heights.values())
+            if max(heights.values()) - plane < .017 * leg:
+                break
+            for side, height in heights.items():
+                sole_offsets[side] -= (height - plane) / leg
+
+    durations = {"idle": 76, "walk": 31, "run": 20, "jump": 24, "land": 13, "block": 20, "parry": 18,
                  "dodge": 15, "hurt": 12, "ko": 24, "jab": 24, "heavy": 30}
     if name == "bronko":
         durations["intro"] = 36
@@ -341,25 +397,16 @@ def bake(name, profile):
     for kind, duration in durations.items():
         action = bpy.data.actions.new(kind)
         data.action = action
-        for frame in sorted(set(range(1, duration+2, 2)) | {duration+1, 1 + round(duration*.44)}):
+        previous = {}
+        spacing = 1 if name == "bur" else 2
+        for frame in sorted(set(range(1, duration+2, spacing)) | {duration+1, 1 + round(duration*.44)}):
             t = (frame-1)/duration
-            offsets, body, ankles = pose(kind, t)
-            for key, bone in bones.items():
-                inverse = inverse_axes[key]
-                x, y, z = offsets.get(key, (0, 0, 0))
-                bone.rotation_mode = "QUATERNION"
-                bone.rotation_quaternion = (Quaternion(inverse @ up, z)
-                                            @ Quaternion(inverse @ forward, y)
-                                            @ Quaternion(inverse @ left, x))
-            hip.location = leg * (hip.bone.matrix_local.to_quaternion().inverted()
-                                  @ (local_forward * body.x - local_up * body.y + local_left * body.z))
-            if kind not in ("jump", "ko"):
-                for side, ankle in ankles.items():
-                    if not (style == "kick" and kind in ("jab", "heavy") and side == lead and .06 < t < .97):
-                        leg_pose(side, *ankle)
-            for side in ("L", "R"):
-                arm_pose(kind, t, side)
+            apply_pose(kind, t)
             for bone in bones.values():
+                rotation = bone.rotation_quaternion.copy()
+                if bone.name in previous:
+                    rotation.make_compatible(previous[bone.name])
+                bone.rotation_quaternion = previous[bone.name] = rotation
                 bone.keyframe_insert("rotation_quaternion", frame=frame, group=bone.name)
             hip.keyframe_insert("location", frame=frame, group=hip.name)
         data.action = None
