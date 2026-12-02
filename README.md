@@ -7,6 +7,8 @@ Versión 0.6 de **TRONK RUMBLE**. Elige entre nueve luchadores y disputa partida
 - **Fútbol** · Dos equipos de cuatro. Empuja el balón o remata con J o K. Gana el primer equipo en marcar tres goles o el que lidere al terminar los 150 segundos.
 - **Rey de la Colina** · Dos equipos de cuatro. El equipo con más luchadores dentro de la zona acumula tiempo. Gana al sumar 25 segundos de control o al liderar cuando acaba la ronda.
 
+**Practicar combate** abre un ejercicio con un rival pasivo. Selecciona Fútbol para ver **Practicar remates**. Pulsa **R** para reiniciar el ejercicio.
+
 **Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. Al crearla, el anfitrión fija el modo y la arena seleccionados en el menú. La conexión online requiere un proyecto Supabase configurado con las migraciones de este repositorio.
 
 ## Ejecutar

@@ -39,7 +39,7 @@ try {
         return match?.arena === arena && match?.mode === mode && match?.fighters?.length === 8 && match.tick >= 8;
       }, { arena, mode });
       assert.equal(await page.locator('#round-arena').textContent(), name);
-      assert.equal(await page.getByRole('meter').count(), 8);
+      assert.equal(await page.getByRole('meter', { name: /^Vida de/ }).count(), 8);
       const desktopFrame = await page.evaluate(() => window.rumbleInspect().screen);
       assert.ok(desktopFrame.every(({ x, y }) => Math.abs(x) < 1 && Math.abs(y) < .85), name + ' desktop');
       if (output && mode === 'survival') {

@@ -314,3 +314,47 @@ test('a contested hill freezes scoring and control wins at the specified time', 
     assert.equal(objective.result(0, 4), 0);
   } finally { match.world.free(); }
 });
+
+test('a controlled fighter buffers a late tap once but drops an early tap', () => {
+  for (const remaining of [4, 12]) {
+    const match = new Match(['bronko', 'pico']);
+    try {
+      const [fighter] = match.fighters;
+      match.step(act('jab'), neutral);
+      const end = fighter.move!.ends;
+      while (match.tick < end - remaining - 1) match.step(neutral, neutral);
+      match.step(act('heavy'), neutral);
+      assert.equal(fighter.move?.kind, 'jab');
+      while (match.tick < end) match.step(neutral, neutral);
+      assert.equal(fighter.move?.kind, remaining === 4 ? 'heavy' : undefined);
+      assert.equal(fighter.buffered, undefined);
+    } finally { match.world.free(); }
+  }
+});
+
+test('practice spawns safely on all maps, keeps the rival passive and has no result', () => {
+  for (const arena of Object.keys(arenas) as ArenaId[]) {
+    const match = new Match(['bronko', 'pico'], 'score', arena, true);
+    try {
+      assert.ok(match.fighters.every(({ body }) => {
+        const p = body.translation();
+        return arenaSupports(arena, p.x, p.z);
+      }));
+      const [player, dummy] = match.fighters;
+      match.tick = ROUND_LIMIT - 1;
+      for (let i = 0; i < 80; i++) match.step([neutral]);
+      assert.equal(dummy.move, undefined);
+      assert.equal(player.hp, 100);
+      assert.equal(match.result, undefined);
+    } finally { match.world.free(); }
+  }
+  const match = new Match(['bronko'], 'football', 'observatory', true);
+  try {
+    const objective = match.objective!;
+    objective.points[0] = GOAL_TARGET;
+    match.tick = ROUND_LIMIT;
+    match.step([neutral]);
+    assert.equal(match.result, undefined);
+    assert.equal(match.fighters.length, 1);
+  } finally { match.world.free(); }
+});

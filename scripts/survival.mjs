@@ -58,7 +58,7 @@ try {
     assert.equal(await page.locator('.hud-card').count(), 8);
     assert.equal(await page.locator('#hud-roster .hud-card').count(), 7);
     assert.equal(await page.locator('#hud-self .hud-card[data-local=true]').count(), 1);
-    assert.equal(await page.getByRole('meter').count(), 8);
+    assert.equal(await page.getByRole('meter', { name: /^Vida de/ }).count(), 8);
     await page.waitForFunction(() => [...document.querySelectorAll('.hud-health')].every(bar => bar.hasAttribute('aria-valuenow')));
     await page.waitForFunction(() => [...document.querySelectorAll('.hud-card img')]
       .every(img => img.naturalWidth === 176 && img.naturalHeight === 176));

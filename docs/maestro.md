@@ -1,5 +1,9 @@
 # TRONK RUMBLE · Documento maestro
 
+## Auditoría de jugabilidad · 2 de diciembre de 2026
+
+La práctica local permite ensayar combate contra un rival pasivo o rematar en Fútbol, con reinicio mediante R. El HUD muestra resistencia y reduce los avisos y la sacudida de impactos lejanos. Las entradas humanas se retienen siete pasos durante la recuperación. Consulta la [comparativa y las prioridades de mejora](auditoria-jugabilidad.md).
+
 ## Fútbol y Rey de la Colina
 
 Los dos modos por equipos tienen cuatro luchadores por lado y se juegan en las cinco arenas. Ambos admiten reapariciones y una ronda de hasta 150 segundos. La victoria al final del tiempo favorece al equipo con mayor puntuación y el empate se conserva cuando ambos puntúan igual.

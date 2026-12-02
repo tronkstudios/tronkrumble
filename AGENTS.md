@@ -32,3 +32,5 @@ La prueba de arenas recorre las diez combinaciones y sale al menú desde Control
 La ambientación editable de Dársena está en `art/arenas/darsena-ambar-arte.blend`. Regenera el GLB tras cambiar el arte y comprueba su encuadre con ocho luchadores. Al retocar la postura de Bur, verifica las suelas deformadas del GLB durante reposo, marcha, carrera y recuperación de sus patadas.
 
 Los retratos del selector y de las barras se exportan desde las ilustraciones 2D de `art/portraits` con `npm run portraits`. Conserva la tarjeta propia separada de las siete rivales y verifica la legibilidad de ambas en escritorio y formato estrecho. El menú prescinde de subtítulos promocionales.
+
+La práctica es una sesión local independiente del lobby. Comprueba el reinicio, la resistencia y los remates con `npm run test:practice`. Conserva la duración de la retención de acciones en pasos de simulación.

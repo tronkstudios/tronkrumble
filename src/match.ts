@@ -1,12 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { arenaSteering, arenaSupports, dock, dockFloors, footprints, type ArenaId } from './arenas';
-import { HILL_RADIUS, Objective } from './objectives';
+import { fields, HILL_RADIUS, Objective } from './objectives';
 import { isTeamMode, teamOf } from './rules';
 import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPAWN_SHIELD_TICKS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
 export type Point = { x: number; y: number; z: number };
 export type MoveInput = { x: number; z: number; guard: boolean; sprint?: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
 export const neutral: MoveInput = { x: 0, z: 0, guard: false };
+const INPUT_BUFFER_TICKS = 7;
 type Effect = 'jab' | 'heavy' | 'block' | 'parry' | 'break' | 'dodge' | 'jump' | 'ko' | 'fall' | 'swing';
 type Elimination = 'ko' | 'fall';
 type Move = { kind: Action; since: number; ends: number; landed?: boolean };
@@ -27,6 +28,7 @@ export interface Fighter {
   spawnShield: number;
   respawnAt: number;
   lastHit?: { by: number; tick: number };
+  buffered?: { action: NonNullable<MoveInput['action']>; expires: number };
 }
 
 export class Match {
@@ -39,7 +41,8 @@ export class Match {
   result: number | null | undefined;
   private readonly botDecision: number[] = [];
 
-  constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine') {
+  constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine',
+    readonly practice = false) {
     this.world.timestep = STEP;
     this.floors = this.createFloors();
     if (isTeamMode(mode)) this.objective = new Objective(mode, arena, this.world);
@@ -61,6 +64,10 @@ export class Match {
   }
 
   private spawnPoint(index: number, total: number) {
+    if (this.practice) {
+      return { x: index === 0 ? (this.mode === 'football' ? -1.82 : -.87) : .87,
+        y: BODY_HEIGHT + .03, z: fields[this.arena].z };
+    }
     if (this.objective) {
       const team = teamOf(index, total);
       const size = Math.ceil(total / 2);
@@ -92,12 +99,15 @@ export class Match {
     this.events.push({ kind, point: fighter.body.translation(), angle, attack });
   }
 
-  private prepare(f: Fighter, rival: Fighter | undefined, input: MoveInput) {
+  private prepare(f: Fighter, rival: Fighter | undefined, input: MoveInput, controlled: boolean) {
     if (f.eliminated) return;
     if (f.move && this.tick >= f.move.ends) f.move = undefined;
+    if (controlled && input.action) f.buffered = { action: input.action, expires: this.tick + INPUT_BUFFER_TICKS };
+    if (f.buffered && this.tick > f.buffered.expires) f.buffered = undefined;
+    const action = controlled ? f.buffered?.action : input.action;
     const pos = f.body.translation();
     const ball = this.objective?.ball?.translation();
-    const nearBall = ball && (input.action === 'jab' || input.action === 'heavy') &&
+    const nearBall = ball && (action === 'jab' || action === 'heavy') &&
       Math.hypot(ball.x - pos.x, ball.y - pos.y, ball.z - pos.z) < 3.2;
     const target = (nearBall ? ball : rival?.body.translation()) ?? { x: 0, y: 0, z: 0 };
     const vel = f.body.linvel();
@@ -115,17 +125,20 @@ export class Match {
     const dz = length ? input.z / length : 0;
     if (available) {
       f.angle = length && !f.guard ? Math.atan2(dx, dz) : aim;
-      if ((input.action === 'jab' || input.action === 'heavy') && !f.guard) {
+      if ((action === 'jab' || action === 'heavy') && !f.guard) {
+        f.buffered = undefined;
         f.spawnShield = 0;
-        f.move = { kind: input.action, since: this.tick, ends: this.tick + attackSpec(input.action, f.id).frames };
+        f.move = { kind: action, since: this.tick, ends: this.tick + attackSpec(action, f.id).frames };
       }
-      if (input.action === 'parry' && f.stamina >= 19) {
+      if (action === 'parry' && f.stamina >= 19) {
+        f.buffered = undefined;
         f.stamina -= 19;
         f.move = { kind: 'parry', since: this.tick, ends: this.tick + 27 };
         f.guard = false;
         this.emit('swing', f);
       }
-      if (input.action === 'dodge' && f.stamina >= 24 && f.grounded) {
+      if (action === 'dodge' && f.stamina >= 24 && f.grounded) {
+        f.buffered = undefined;
         f.stamina -= 24;
         f.guard = false;
         f.move = { kind: 'dodge', since: this.tick, ends: this.tick + 24 };
@@ -133,7 +146,8 @@ export class Match {
         this.emit('dodge', f);
         return;
       }
-      if (input.action === 'jump' && f.grounded && !f.guard) {
+      if (action === 'jump' && f.grounded && !f.guard) {
+        f.buffered = undefined;
         f.grounded = false;
         f.body.setLinvel({ x: vel.x, y: 8.1, z: vel.z }, true);
         this.emit('jump', f);
@@ -293,14 +307,18 @@ export class Match {
   }
 
   private respawn(fighter: Fighter, index: number) {
-    const threats = this.fighters.filter(other => other !== fighter && !other.eliminated).map(other => other.body.translation());
     const total = this.fighters.length;
+    if (this.practice || this.mode === 'football') {
+      this.place(fighter, this.spawnPoint(index, total));
+      return;
+    }
+    const threats = this.fighters.filter(other => other !== fighter && !other.eliminated).map(other => other.body.translation());
     const clearance = (point: Point) => Math.min(...threats.map(p => Math.hypot(p.x - point.x, p.z - point.z)));
     const points = this.fighters.flatMap((_, slot) => {
       const seat = (slot + index) % total;
       return this.objective && teamOf(seat, total) !== teamOf(index, total) ? [] : [this.spawnPoint(seat, total)];
     });
-    const at = this.mode === 'football' ? this.spawnPoint(index, total) : points.sort((a, b) => clearance(b) - clearance(a))[0];
+    const at = points.sort((a, b) => clearance(b) - clearance(a))[0];
     this.place(fighter, at);
   }
 
@@ -309,7 +327,8 @@ export class Match {
     fighter.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     fighter.body.setEnabled(true);
     Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, (this.objective?.field.z ?? 0) - at.z), guard: false, grounded: false, sprinting: false,
-      eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + SPAWN_SHIELD_TICKS, respawnAt: 0, lastHit: undefined });
+      eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + SPAWN_SHIELD_TICKS,
+      respawnAt: 0, lastHit: undefined, buffered: undefined });
   }
 
   step(first: MoveInput | readonly (MoveInput | undefined)[], second?: MoveInput) {
@@ -319,7 +338,8 @@ export class Match {
     this.fighters.forEach((f, index) => {
       if (this.mode !== 'survival' && f.eliminated && this.tick >= f.respawnAt) this.respawn(f, index);
       const rival = this.nearest(f, index);
-      this.prepare(f, rival, inputs[index] ?? this.bot(index, rival));
+      const input = inputs[index];
+      this.prepare(f, rival, input ?? (this.practice ? neutral : this.bot(index, rival)), input !== undefined);
     });
     const candidates = this.fighters.map((fighter, index) => this.attack(fighter, index));
     for (const hit of candidates) if (hit) this.resolve(hit);
@@ -340,12 +360,13 @@ export class Match {
     }
     if (this.objective) {
       const goal = this.objective.update(oldBall, this.fighters.map(f => ({ position: f.body.translation(), playing: !f.eliminated })));
-      this.result = this.objective.result(this.tick, this.fighters.length);
+      if (!this.practice) this.result = this.objective.result(this.tick, this.fighters.length);
       if (goal !== undefined && this.result === undefined) {
         this.fighters.forEach((f, index) => this.place(f, this.spawnPoint(index, this.fighters.length)));
       }
       return;
     }
+    if (this.practice) return;
     this.result = this.mode === 'score' ? scoreResult(this.fighters.map(f => f.score), this.tick)
       : survivalResult(this.fighters.map(f => !f.eliminated));
   }

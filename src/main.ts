@@ -89,6 +89,7 @@ async function boot() {
   let seat = 0;
   let chosen: FighterId = 'bronko';
   let mode: ModeId = 'survival';
+  const practiceButton = element<HTMLButtonElement>('practice');
   let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
@@ -120,7 +121,11 @@ async function boot() {
     return card;
   });
   document.querySelectorAll<HTMLInputElement>('#modes input').forEach(button => {
-    button.onchange = () => { if (button.checked) mode = button.value as ModeId; };
+    button.onchange = () => {
+      if (!button.checked) return;
+      mode = button.value as ModeId;
+      practiceButton.textContent = mode === 'football' ? 'Practicar remates' : 'Practicar combate';
+    };
   });
   for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
   function updateArenaChoice() {
@@ -159,6 +164,7 @@ async function boot() {
     onlineButton.disabled = disabled;
     arenaSelect.disabled = disabled;
     startButton.disabled = disabled || !previewReady;
+    practiceButton.disabled = disabled || !previewReady;
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
   async function preview() {
@@ -166,6 +172,7 @@ async function boot() {
     previewReady = false;
     const id = chosen;
     startButton.disabled = true;
+    practiceButton.disabled = true;
     startLabel.textContent = 'Jugar contra la IA';
     status.textContent = 'Cargando luchador…';
     cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.fighter === id)));
@@ -185,7 +192,7 @@ async function boot() {
       console.error(error);
       status.textContent = 'No se pudo cargar el luchador. Pulsa su ficha para reintentar.';
     } finally {
-      if (request === loadId) startButton.disabled = !previewReady;
+      if (request === loadId) startButton.disabled = practiceButton.disabled = !previewReady;
     }
   }
 
@@ -196,13 +203,23 @@ async function boot() {
   let queued: MoveInput['action'];
   const active = () => match && match.result === undefined && (network || !bindings.open);
   addEventListener('keydown', event => {
-    if (!active() || bindings.open || !playable.has(event.code) || event.target instanceof HTMLButtonElement) return;
+    if (!active() || bindings.open || event.target instanceof HTMLButtonElement) return;
+    if (match?.practice && event.code === 'KeyR') {
+      event.preventDefault();
+      if (!event.repeat) start(true);
+      return;
+    }
+    if (!playable.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
     if (!event.repeat && actions[event.code]) queued = actions[event.code];
   });
   addEventListener('keyup', e => keys.delete(e.code));
-  function clearInput() { keys.clear(); queued = undefined; }
+  function clearInput() {
+    keys.clear();
+    queued = undefined;
+    if (match) match.fighters[seat].buffered = undefined;
+  }
   const leaveMatch = element<HTMLButtonElement>('leave-match');
   element('controls').onclick = () => { clearInput(); leaveMatch.hidden = !match; bindings.showModal(); };
   leaveMatch.onclick = () => { bindings.close(); void back(Boolean(network)); };
@@ -228,7 +245,7 @@ async function boot() {
     network = undefined;
     roomCode = undefined;
   }
-  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby) {
+  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby, practice = false) {
     if (launching) return;
     launching = true;
     blockSelection(true);
@@ -247,7 +264,7 @@ async function boot() {
       network = connection;
       roomCode = online?.code;
       seat = online?.you ?? 0;
-      match = new Match(ids, gameMode, arena);
+      match = new Match(ids, gameMode, arena, practice);
       objectiveArt?.dispose();
       objectiveArt = match.objective ? createObjectiveArt(match.objective) : undefined;
       if (objectiveArt) scene.add(objectiveArt.root);
@@ -260,9 +277,13 @@ async function boot() {
       finish.hidden = menu.hidden = true;
       hud.hidden = help.hidden = false;
       help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+      if (practice) help.textContent = gameMode === 'football'
+        ? 'WASD mover · Mayús correr · J remate · K tiro fuerte · R reiniciar'
+        : help.textContent + ' · R reiniciar';
       callout.dataset.tone = '';
-      callout.textContent = '¡A LUCHAR!';
-      messageTime = .9;
+      callout.removeAttribute('data-small');
+      callout.textContent = practice ? '' : '¡A LUCHAR!';
+      messageTime = practice ? 0 : .9;
       finishTime = accumulator = 0;
       snapCamera = true;
       networkEvents = [];
@@ -278,16 +299,19 @@ async function boot() {
       status.textContent = '';
     }
   }
-  function start(again = false) {
+  function start(again = false, practice = Boolean(again && match?.practice)) {
     if (!previewReady || launching) return;
     void unlock();
-    const gameMode = again ? match?.mode ?? mode : mode;
-    void launch(lineup(chosen), gameMode, again ? match?.arena ?? selectedArena : selectedArena).catch(error => {
+    const selected = again ? match?.mode ?? mode : mode;
+    const gameMode = practice && selected !== 'football' ? 'score' : selected;
+    const fighters = lineup(chosen).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
+    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined, practice).catch(error => {
       console.error(error);
       status.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
     });
   }
   startButton.onclick = () => start();
+  practiceButton.onclick = () => start(false, true);
   async function back(online = false) {
     disconnect();
     match?.world.free();
@@ -309,7 +333,7 @@ async function boot() {
   element('back').onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
-  let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; health?: number }[] = [];
+  let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; stamina?: HTMLMeterElement; health?: number }[] = [];
   function buildHud(ids: FighterId[]) {
     const round = match!;
     element('team-score').hidden = !round.objective;
@@ -352,13 +376,26 @@ async function boot() {
       hp.setAttribute('aria-valuemax', '100');
       const status = document.createElement('small');
       status.className = 'hud-status';
-      stats.append(line, hp, status);
+      stats.append(line, hp);
+      let stamina: HTMLMeterElement | undefined;
+      if (local) {
+        const endurance = document.createElement('div');
+        endurance.className = 'hud-endurance';
+        const label = document.createElement('span');
+        label.textContent = 'Resistencia';
+        stamina = document.createElement('meter');
+        stamina.setAttribute('aria-label', 'Resistencia');
+        stamina.max = 100;
+        endurance.append(label, stamina);
+        stats.append(endurance);
+      }
+      stats.append(status);
       card.append(portraitFrame, stats);
-      return { card, hp, value, status };
+      return { card, hp, value, status, stamina };
     });
     element('hud-self').replaceChildren(players[seat].card);
     element('hud-roster').replaceChildren(...players.filter((_, i) => i !== seat).map(p => p.card));
-    element('round-mode').textContent = modes[match!.mode].name;
+    element('round-mode').textContent = round.practice ? round.objective ? 'Práctica de remates' : 'Práctica de combate' : modes[round.mode].name;
     element('round-arena').textContent = arenas[match!.arena].name;
   }
   function updateHud() {
@@ -368,6 +405,7 @@ async function boot() {
     const objective = round.objective;
     round.fighters.forEach((fighter, index) => {
       const p = players[index];
+      if (p.stamina) p.stamina.value = fighter.eliminated ? 0 : Math.round(fighter.stamina);
       const health = fighter.eliminated ? 0 : fighter.hp;
       if (p.health !== health) {
         p.health = health;
@@ -378,7 +416,8 @@ async function boot() {
         p.card.toggleAttribute('data-critical', health > 0 && health <= 25);
       }
       p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
-      const state = competition || objective ? (competition ? fighter.score + ' KO' : teamNames[teamOf(index, round.fighters.length)]) +
+      const state = round.practice ? index !== seat ? 'Rival de práctica' : fighter.eliminated ? 'Reapareces…' : '' :
+        competition || objective ? (competition ? fighter.score + ' KO' : teamNames[teamOf(index, round.fighters.length)]) +
         (index === seat && fighter.eliminated ? ' · Reapareces…' :
           index === seat && fighter.spawnShield > round.tick ? ' · Protección' : '') :
         fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
@@ -386,8 +425,8 @@ async function boot() {
     });
     const ticks = competition || objective ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
-    element('clock').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-    element('round-info').textContent = objective
+    element('clock').textContent = round.practice ? 'Libre' : String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+    element('round-info').textContent = round.practice ? 'R · Reiniciar' : objective
       ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
       : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
     if (objective) {
@@ -402,6 +441,7 @@ async function boot() {
         const team = blue > announcedGoals[0] ? 0 : 1;
         callout.textContent = team === 0 ? '¡GOL DEL AZUL!' : '¡GOL DEL ÁMBAR!';
         callout.dataset.tone = '';
+        callout.removeAttribute('data-small');
         messageTime = 1.15;
         sound('heavy', 0);
       }
@@ -422,16 +462,22 @@ async function boot() {
   }
 
   function playEffects(events: Match['events']) {
+    const fighter = match!.fighters[seat];
+    const player = fighter.eliminated ? tracked : fighter.body.translation();
     for (const event of events) {
       effects.add(event);
-      sound(event.kind, event.point.x);
+      const dx = event.point.x - player.x;
+      const distance = Math.hypot(dx, event.point.z - player.z);
+      if (distance < 12) sound(event.kind, dx);
       const message = messages[event.kind];
-      if (message) {
+      const nearby = distance < 5;
+      if (message && nearby) {
         callout.textContent = message;
         callout.dataset.tone = event.kind === 'block' || event.kind === 'parry' ? 'defense' : '';
-        messageTime = .62;
+        callout.setAttribute('data-small', '');
+        messageTime = .46;
       }
-      if (!reducedMotion && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
+      if (nearby && !reducedMotion && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
     }
   }
   function advancePositions(round: Match, advance: () => void) {
@@ -466,6 +512,7 @@ async function boot() {
       }
       waitingSince = 0;
       callout.textContent = '¡A LUCHAR!';
+      callout.removeAttribute('data-small');
       messageTime = .95;
     }
     const round = match;
@@ -657,6 +704,7 @@ async function boot() {
       return { x: projected.x, y: projected.y, lost: Boolean(f.eliminated) };
     }),
     seat,
+    practice: match?.practice ?? false,
     objective: match?.objective && { points: [...match.objective.points], ball: match.objective.ball?.translation(), controller: match.objective.controller },
   }) });
 }

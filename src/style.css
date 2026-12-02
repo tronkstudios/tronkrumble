@@ -97,6 +97,7 @@ select:hover { border-color: #ffc089; }
 #help { position: fixed; inset: auto clamp(.75rem,4vw,3rem) 1rem auto; margin: 0; width: fit-content; max-width: 48vw; text-align: center; background: #251612ed; border: 1px solid #b4774e73; border-radius: 2px; padding: .36rem .7rem; font-size: .73rem; }
 #callout { position: fixed; top: clamp(165px,27%,230px); width: 100%; text-align: center; pointer-events: none; color: var(--cream); font: 800 italic clamp(2.40rem,6.6vw,6.2rem)/1 var(--display); text-shadow: .054em .076em #a64024, .085em .13em #301611, 0 .04em .25em #240e0b; letter-spacing: .015em; }
 #callout[data-tone=defense] { color:#ffe09f; }
+#callout[data-small] { font-size: clamp(1.45rem,3.8vw,3.1rem); }
 
 #finish { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; padding: 1rem; background: radial-gradient(ellipse at center,#28140c44,#160d0ce5); }
 .result-panel { width: min(30rem,100%); background: linear-gradient(144deg,#4c2b21,#251814 65%); border: 1px solid #e7a67691; border-top: 3px solid var(--orange); padding: clamp(1.3rem,4vw,2.4rem); box-shadow: 0 12px 65px #120602a0; text-align: center; }
@@ -192,6 +193,7 @@ h1 img { width: min(100%, 290px); }
 #modes input:focus-visible + span { outline: 2px solid #fff3d8; outline-offset: 2px; }
 .queue-actions { display: grid; grid-template-columns: .87fr 1.36fr; gap: .5rem; margin-top: .7rem; }
 .queue-actions #start { margin: 0; font-size: clamp(.91rem,1.45vw,1.15rem); padding-inline: .55rem; }
+.queue-actions #practice { grid-column: 1 / -1; min-height: 34px; }
 #arena-card { right: clamp(1.35rem,5vw,5rem); bottom: auto; top: 5.8rem; padding: .36rem .63rem; background: #261613b7; }
 #arena-card .arena-icon { width: 27px; height: 27px; }
 #arena-card strong { font-size: 1.11rem; }
@@ -238,6 +240,11 @@ h1 img { width: min(100%, 290px); }
 .hud-health::before { content: ''; display: block; height: 100%; width: var(--health,0%); background: linear-gradient(0deg,#bc583c,var(--pv) 76%); }
 .hud-status { display: block; margin-top: .12rem; color: #eec29f; font: 700 .59rem/1 var(--display); text-transform: uppercase; }
 .hud-status:empty { display: none; }
+.hud-endurance { display: grid; grid-template-columns: auto 1fr; gap: .4rem; align-items: center; margin-top: .24rem; color: #b7e0f6; font: 700 .66rem/1 var(--display); text-transform: uppercase; }
+.hud-endurance meter { display: block; width: 100%; height: .42rem; accent-color: #80c4ef; }
+.hud-endurance meter::-webkit-meter-bar { background: #101923; border: 0; height: .38rem; }
+.hud-endurance meter::-webkit-meter-optimum-value { background: #80c4ef; }
+.hud-endurance meter::-moz-meter-bar { background: #80c4ef; }
 .hud-card[data-local=true] {
   --pv: #ffdb82; grid-template-columns: clamp(53px,6.45vw,81px) minmax(0,1fr);
   padding: .38rem .74rem .38rem .38rem; gap: .63rem; border-color: #edaf67;
