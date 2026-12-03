@@ -150,6 +150,7 @@ export function createOpening(disabled: boolean, reduced: boolean) {
       intro.style.setProperty('--break-x', `${originX * 100}%`);
       intro.style.setProperty('--break-y', `${originY * 100}%`);
     },
+    get active() { return !closed; },
     get showingFighter() { return !closed && elapsed >= 0 && elapsed < IMPACT + .23; },
     poseTime() { return Math.min(1, elapsed / (IMPACT / .44)); },
     update(dt: number) {

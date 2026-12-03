@@ -10,6 +10,7 @@ import { Match, type MoveInput, type Point } from './match';
 import { loadFighter, type FighterModel } from './models';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
+import { portraitLids } from './showcase';
 import { modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, type FighterId, type ModeId } from './rules';
 import { installFrame, snapshot } from './wire';
 
@@ -17,7 +18,7 @@ function element<E extends HTMLElement>(id: string) { return document.getElement
 const menu = element('menu'), hud = element('hud'), finish = element('finish');
 const status = element('status'), startButton = element<HTMLButtonElement>('start');
 const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
-const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
+const bindings = element<HTMLDialogElement>('bindings');
 const pauseMenu = element<HTMLDialogElement>('pause-menu'), pauseButton = element<HTMLButtonElement>('pause');
 const resume = element<HTMLButtonElement>('resume'), restart = element<HTMLButtonElement>('restart');
 const exitMatch = element<HTMLButtonElement>('exit-match'), pauseStatus = element('pause-status');
@@ -96,7 +97,7 @@ async function boot() {
   let waitingSince = 0, lastHeartbeat = 0;
 
   const rosterPanel = element('roster');
-  const cards = roster.map(id => {
+  const cards = roster.map((id, index) => {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'fighter-card';
@@ -106,9 +107,24 @@ async function boot() {
     image.src = portraitPath(id);
     image.alt = '';
     image.decoding = 'async';
+    const portrait = document.createElement('span');
+    portrait.className = 'fighter-art';
+    portrait.setAttribute('aria-hidden', 'true');
+    portrait.append(image);
+    for (const [x, y, width, height, tilt, tint] of portraitLids[id]) {
+      const lid = document.createElement('span');
+      lid.className = 'portrait-lid';
+      Object.assign(lid.style, {
+        left: `${x / 1.8}%`, top: `${y / 1.95}%`,
+        width: `${width / 1.8}%`, height: `${height / 1.95}%`,
+        rotate: `${tilt}deg`, backgroundColor: tint,
+        animationDelay: `${-index * .41}s`,
+      });
+      portrait.append(lid);
+    }
     const name = document.createElement('strong');
     name.textContent = id.toUpperCase();
-    card.append(image, name);
+    card.append(portrait, name);
     card.onclick = () => {
       if (chosen === id && previewReady) return;
       chosen = id;
@@ -123,7 +139,6 @@ async function boot() {
   for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
   function updateArenaChoice() {
     const info = arenas[selectedArena];
-    element('arena-name').textContent = info.name;
     element('arena-description').textContent = info.description;
     showArena(selectedArena);
   }
@@ -176,6 +191,11 @@ async function boot() {
       const model = await loadFighter(id);
       if (request !== loadId) { model.skeleton.dispose(); return; }
       showModels([model]);
+      if (!reducedMotion) {
+        const portrait = cards.find(card => card.dataset.fighter === id)?.querySelector('.fighter-art');
+        portrait?.animate([{ transform: 'scale(1.13)', opacity: .63 }, { transform: 'scale(1)', opacity: 1 }],
+          { duration: 340, easing: 'cubic-bezier(.2,.8,.25,1)' });
+      }
       previewReady = true;
       status.textContent = inspection ? id + ' · ' + model.bones + ' huesos' : '';
     } catch (error) {
@@ -271,7 +291,6 @@ async function boot() {
       if (pauseMenu.open) pauseMenu.close();
       pauseButton.hidden = Boolean(online);
       document.body.classList.add('in-match');
-      arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
       hud.hidden = false;
       callout.dataset.tone = '';
@@ -330,7 +349,7 @@ async function boot() {
     if (pauseMenu.open) pauseMenu.close();
     pauseButton.hidden = true;
     finish.hidden = hud.hidden = true;
-    menu.hidden = arenaCard.hidden = false;
+    menu.hidden = false;
     updateArenaChoice();
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
@@ -553,7 +572,9 @@ async function boot() {
         model.root.visible = true;
         model.root.position.set(compact ? .05 : 1.65, 0, compact ? 1.45 : 1.70);
         model.root.rotation.y = -.23;
-        model.preview(dt, previewClip);
+        if (opening.active || reducedMotion && previewClip === 'idle') model.preview(0);
+        else if (previewClip !== 'idle') model.preview(dt, previewClip);
+        else model.root.rotation.y += model.showcase(dt);
         model.skeleton.visible = inspection && bones.checked;
       }
       if (wasOpening) { camera.position.copy(desired); tracked.copy(target); wasOpening = false; }
@@ -614,7 +635,7 @@ async function boot() {
   if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
+    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip, menuPose: m.menuPose })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
     mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,

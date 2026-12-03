@@ -21,6 +21,12 @@ try {
   const portraits = page.locator('.fighter-card img');
   assert.equal(await portraits.count(), 9);
   assert.equal(await page.locator('.menu-brand p').count(), 0);
+  if (page.viewportSize().width > 780) {
+    await page.waitForFunction(() => {
+      const lineup = document.querySelector('#roster').getBoundingClientRect();
+      return document.querySelector('#queue').getBoundingClientRect().left > lineup.right;
+    });
+  }
   await page.waitForFunction(() => [...document.querySelectorAll('.fighter-card img')]
     .every(img => img.naturalWidth === 384 && img.naturalHeight === 416));
   if (output) {
@@ -33,15 +39,18 @@ try {
     assert.match(await page.locator('#lobby-message').textContent(), /Supabase/);
     await page.locator('#room-close').click();
   }
+  assert.ok(await page.locator('.fighter-card').evaluateAll(cards => cards.every(card =>
+    card.querySelector('.portrait-lid')?.getAnimations().length)));
   await page.locator('[data-fighter="bur"]').click();
   await ready();
   const preview = await page.evaluate(() => window.rumbleInspect());
   assert.equal(preview.selected, 'bur');
   assert.match(await page.locator('#chosen-portrait img').getAttribute('src'), /\/bur-icon\.webp$/);
   assert.equal(preview.models[0].skinned, 1);
+  assert.equal(preview.models[0].menuPose.entrance, 'dodge');
   assert.ok(preview.models[0].clips.includes('land'));
   assert.ok(preview.models[0].clips.includes('walk'));
-  await page.waitForFunction(() => window.rumbleInspect()?.models[0].activeClip === 'idle');
+  await page.waitForFunction(() => window.rumbleInspect()?.models[0].menuPose.breathing > .25);
 
   for (const mode of ['survival','score']) {
     if (mode === 'score') {
@@ -50,7 +59,7 @@ try {
       await page.locator('input[value="score"]').check();
     }
     await page.locator('#arena-select').selectOption('dock');
-    assert.equal(await page.locator('#arena-name').textContent(), 'Dársena de Ámbar');
+    assert.equal(await page.locator('#arena-select option:checked').textContent(), 'Dársena de Ámbar');
     await page.locator('#start').click();
     await page.waitForFunction(expected => window.rumbleInspect()?.mode === expected &&
       window.rumbleInspect().fighters?.length === 8 && window.rumbleInspect().arena === 'dock', mode);
@@ -115,6 +124,9 @@ try {
   assert.equal(await page.locator('#help').count(), 0);
   assert.equal(await page.getByRole('button', {name:'Controles', exact:true}).isVisible(), true);
   assert.ok(narrowRivals.x >= 0 && narrowRivals.x + narrowRivals.width <= 390);
+  const narrowHud = await page.locator('#hud').boundingBox();
+  const options = await page.locator('.game-actions').boundingBox();
+  assert.ok(narrowHud.y > 370 && options.y >= narrowSelf.y + narrowSelf.height);
   assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && narrowSelf.y + narrowSelf.height <= 740);
   if (output) await page.screenshot({path: output + '/hud-compacto.png'});
   await page.getByRole('button', {name:'Pausa', exact:true}).click();

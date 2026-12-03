@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { BODY_HEIGHT, STEP, type FighterId } from './rules';
 import type { Fighter } from './match';
+import { entrances } from './showcase';
 
 const loader = new GLTFLoader();
 const base = import.meta.env.BASE_URL + 'models/animated/';
@@ -42,10 +43,14 @@ export async function loadFighter(id: FighterId) {
   let bones = 0;
   let skinned = 0;
   let rightHand: T.Bone | undefined;
+  let head: T.Bone | undefined;
+  let chest: T.Bone | undefined;
   model.traverse(object => {
     if (object instanceof T.Bone) {
       bones++;
       if (/(rightHand|R_Hand)$/i.test(object.name)) rightHand = object;
+      if (/(^|:)Head$/i.test(object.name)) head = object;
+      if (/(^|:)(Spine2|Spine02)$/i.test(object.name)) chest = object;
     }
     if (object instanceof T.SkinnedMesh) {
       object.castShadow = true;
@@ -69,6 +74,45 @@ export async function loadFighter(id: FighterId) {
   let airborne = false;
   let landing = 0;
   let footPhase = -1;
+  let showcaseTime = 0;
+  let breathing = 0;
+  const entrance = entrances[id];
+  const restingChest = new T.Vector3();
+  const restingHead = new T.Quaternion();
+  const turn = new T.Quaternion();
+  const vertical = new T.Vector3(0, 1, 0);
+  let posing = false;
+
+  function clearShowcase() {
+    if (!posing) return;
+    chest?.scale.copy(restingChest);
+    head?.quaternion.copy(restingHead);
+    posing = false;
+  }
+
+  function showcase(dt: number) {
+    clearShowcase();
+    showcaseTime += dt;
+    const time = showcaseTime - entrance.duration;
+    if (time < 0) {
+      animate(entrance.clip, dt, entrance.duration, showcaseTime, 'showcase');
+      return entrance.yaw * (time / entrance.duration) ** 2;
+    }
+
+    animate('idle', dt);
+    const settle = Math.min(1, time * 3);
+    breathing = (.5 - .5 * Math.cos(time * 2 * Math.PI / entrance.breath)) * settle;
+    const look = Math.sin(time * 1.3) * Math.sin(time * .62) * entrance.sway * settle;
+    if (chest) restingChest.copy(chest.scale);
+    if (head) {
+      restingHead.copy(head.quaternion);
+      head.quaternion.multiply(turn.setFromAxisAngle(vertical, look));
+    }
+    if (chest) chest.scale.set(chest.scale.x * (1 + .022 * breathing),
+      chest.scale.y * (1 + .010 * breathing), chest.scale.z * (1 + .025 * breathing));
+    posing = true;
+    return look;
+  }
 
   function animate(name: string, dt: number, duration?: number, offset = 0, key = name, speed = 1) {
     const clip = clips.get(name);
@@ -96,7 +140,9 @@ export async function loadFighter(id: FighterId) {
   return {
     root, skeleton, bones, skinned, clips: [...clips.keys()],
     get activeClip() { return action?.getClip().name; },
-    preview(dt: number, name = 'idle') { animate(name, dt); },
+    get menuPose() { return { entrance: entrance.clip, breathing }; },
+    showcase,
+    preview(dt: number, name = 'idle') { clearShowcase(); animate(name, dt); },
     stage(dt: number, phase: number) { animate('intro', dt, 1, phase); },
     handPosition(target: T.Vector3) { return rightHand?.getWorldPosition(target); },
     reset() { airborne = false; landing = 0; footPhase = -1; },

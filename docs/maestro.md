@@ -120,3 +120,9 @@ Validado con las 13 pruebas de simulación y red, una compilación de producció
 Se retiró la franja fija de atajos. La referencia de teclado está en el diálogo «Controles», disponible desde el encabezado. El HUD del jugador recupera el margen inferior normal en pantallas estrechas.
 
 Verificado con las 13 pruebas de simulación y red, la compilación de producción y la suite de Chromium en escritorio y formato estrecho.
+
+## Interfaz y presentación del selector · 0.6
+
+Se retiraron la cabecera y la cartela de arena redundante. En partida, las barras de vida, el reloj y los controles quedan abajo. El selector usa los clips de los modelos existentes para la entrada de cada personaje y añade respiración y giros suaves en reposo. Los retratos parpadean con párpados ajustados a cada ilustración. En los GLB, los ojos forman parte del arte de la malla y no tienen controles faciales con pesos que permitan cerrar los párpados en 3D. Las animaciones decorativas respetan la preferencia de movimiento reducido.
+
+Verificado con las 13 pruebas de simulación y red, una compilación de producción, la suite de Chromium y las capturas del selector y de combate.

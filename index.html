@@ -12,15 +12,6 @@
   <main id="game">
     <div id="view" aria-hidden="true"></div>
     <div id="interface">
-      <header class="masthead">
-        <img src="%BASE_URL%brand/tronk-studios.png" class="studio" alt="Tronk Studios" width="648" height="112">
-        <div class="top-actions">
-          <button id="pause" type="button" class="quiet" aria-keyshortcuts="Escape" hidden>Pausa</button>
-          <button id="controls" type="button" class="quiet">Controles</button>
-          <button id="mute" class="quiet audio-button" type="button" aria-pressed="false">Sonido activo</button>
-        </div>
-      </header>
-
       <section id="menu" aria-labelledby="title">
         <div class="menu-brand">
           <h1 id="title"><img src="%BASE_URL%brand/rumble.png" alt="TRONK RUMBLE"></h1>
@@ -58,11 +49,6 @@
         </section>
       </section>
 
-      <aside id="arena-card" class="arena-card">
-        <span class="arena-icon" aria-hidden="true"><i></i></span>
-        <div><p>Arena de combate</p><strong id="arena-name">La Turbina</strong></div>
-      </aside>
-
       <section id="hud" hidden aria-label="Estado de la partida">
         <div class="round">
           <span id="round-mode">Supervivencia</span>
@@ -72,6 +58,11 @@
         <div id="hud-roster" role="group" aria-label="Rivales"></div>
         <div id="hud-self" role="group" aria-label="Tu luchador"></div>
       </section>
+      <div class="game-actions" role="group" aria-label="Opciones del juego">
+        <button id="pause" type="button" class="quiet" aria-keyshortcuts="Escape" hidden>Pausa</button>
+        <button id="controls" type="button" class="quiet">Controles</button>
+        <button id="mute" class="quiet audio-button" type="button" aria-pressed="false">Sonido activo</button>
+      </div>
       <div id="callout" aria-hidden="true"></div>
 
       <section id="finish" aria-labelledby="result" hidden>
