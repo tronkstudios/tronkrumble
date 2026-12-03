@@ -114,3 +114,9 @@ Las partidas contra la IA tienen un menú de pausa accesible desde la cabecera y
 La prueba de Chromium compara el reloj y las posiciones durante la pausa, comprueba el foco del diálogo y valida la reanudación, el reinicio y la vuelta a la selección.
 
 Validado con las 13 pruebas de simulación y red, una compilación de producción, la suite de Chromium con una ronda completa en Dársena de Ámbar y las capturas de inspección de los nueve modelos.
+
+## Indicaciones en partida · 0.6
+
+Se retiró la franja fija de atajos. La referencia de teclado está en el diálogo «Controles», disponible desde el encabezado. El HUD del jugador recupera el margen inferior normal en pantallas estrechas.
+
+Verificado con las 13 pruebas de simulación y red, la compilación de producción y la suite de Chromium en escritorio y formato estrecho.

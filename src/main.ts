@@ -14,7 +14,7 @@ import { modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, type FighterId,
 import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
-const menu = element('menu'), hud = element('hud'), finish = element('finish'), help = element('help');
+const menu = element('menu'), hud = element('hud'), finish = element('finish');
 const status = element('status'), startButton = element<HTMLButtonElement>('start');
 const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
 const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
@@ -273,9 +273,7 @@ async function boot() {
       document.body.classList.add('in-match');
       arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
-      hud.hidden = help.hidden = false;
-      help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry'
-        + (online ? '' : ' · Esc pausa');
+      hud.hidden = false;
       callout.dataset.tone = '';
       callout.textContent = '¡A LUCHAR!';
       messageTime = .9;
@@ -331,7 +329,7 @@ async function boot() {
     clearInput();
     if (pauseMenu.open) pauseMenu.close();
     pauseButton.hidden = true;
-    finish.hidden = hud.hidden = help.hidden = true;
+    finish.hidden = hud.hidden = true;
     menu.hidden = arenaCard.hidden = false;
     updateArenaChoice();
     document.body.classList.remove('in-match');
@@ -425,7 +423,7 @@ async function boot() {
       : match.mode === 'score' ? 'Puntuación final de Refriega.' : 'Fin de Supervivencia.';
     again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
     finish.hidden = false;
-    help.hidden = pauseButton.hidden = true;
+    pauseButton.hidden = true;
     again.focus();
   }
 

@@ -94,7 +94,6 @@ select:hover { border-color: #ffc089; }
 .arena-icon { width: 36px; height: 36px; display: grid; place-items: center; background: #7d3e2f; color: var(--gold); }
 .arena-icon i { width: 13px; height: 23px; background: currentColor; clip-path: polygon(55% 0,100% 0,63% 40%,94% 40%,21% 100%,37% 53%,2% 53%); }
 
-#help { position: fixed; inset: auto clamp(.75rem,4vw,3rem) 1rem auto; margin: 0; width: fit-content; max-width: 48vw; text-align: center; background: #251612ed; border: 1px solid #b4774e73; border-radius: 2px; padding: .36rem .7rem; font-size: .73rem; }
 #callout { position: fixed; top: clamp(165px,27%,230px); width: 100%; text-align: center; pointer-events: none; color: var(--cream); font: 800 italic clamp(2.40rem,6.6vw,6.2rem)/1 var(--display); text-shadow: .054em .076em #a64024, .085em .13em #301611, 0 .04em .25em #240e0b; letter-spacing: .015em; }
 #callout[data-tone=defense] { color:#ffe09f; }
 
@@ -144,7 +143,6 @@ kbd { font: inherit; border: 1px solid #dea37860; background: #3e291f; padding: 
   .menu-brand { margin-bottom: 1rem; }
   h1 img { width: min(88%,335px); }
   .arena-card { display: none; }
-  #help { inset: auto .6rem .6rem; width: auto; max-width: none; font-size: .69rem; }
 }
 @media (max-width: 400px) {
   #menu { margin-top: 29vh; }
@@ -269,7 +267,6 @@ h1 img { width: min(100%, 290px); }
   #hud { top: 64px; }
   #hud-roster { grid-template-columns: repeat(4,minmax(0,1fr)); width: min(100%,550px); gap: .25rem; }
   .hud-card { grid-template-columns: clamp(23px,6vw,36px) minmax(0,1fr); gap: .24rem; padding: .18rem; }
-  #hud-self { bottom: 3.8rem; }
   #callout { top: clamp(194px,31vh,230px); }
 }
 @media (max-width: 390px) {

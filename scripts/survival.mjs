@@ -112,9 +112,10 @@ try {
   await page.setViewportSize({width: 390, height: 740});
   const narrowSelf = await page.locator('#hud-self').boundingBox();
   const narrowRivals = await page.locator('#hud-roster').boundingBox();
-  const help = await page.locator('#help').boundingBox();
+  assert.equal(await page.locator('#help').count(), 0);
+  assert.equal(await page.getByRole('button', {name:'Controles', exact:true}).isVisible(), true);
   assert.ok(narrowRivals.x >= 0 && narrowRivals.x + narrowRivals.width <= 390);
-  assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && help.y >= narrowSelf.y + narrowSelf.height);
+  assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && narrowSelf.y + narrowSelf.height <= 740);
   if (output) await page.screenshot({path: output + '/hud-compacto.png'});
   await page.getByRole('button', {name:'Pausa', exact:true}).click();
   await page.getByRole('button', {name:'Volver al menú', exact:true}).click();
