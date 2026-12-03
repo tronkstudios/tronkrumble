@@ -14,16 +14,57 @@
     <div id="interface">
       <header class="masthead">
         <img src="%BASE_URL%brand/tronk-studios.png" class="studio" alt="Tronk Studios" width="648" height="112">
+        <div class="wallet" aria-label="Saldo de monedas">
+          <span class="currency ficha"><strong id="fichas">0</strong><span>Fichas</span></span>
+          <span class="currency prisma"><strong id="prismas">0</strong><span>Prismas</span></span>
+        </div>
         <div class="top-actions">
-          <button id="controls" type="button" class="quiet">Controles</button>
-          <button id="mute" class="quiet audio-button" type="button" aria-pressed="false">Sonido activo</button>
+          <button id="controls" type="button" class="quiet" hidden>Pausa</button>
         </div>
       </header>
 
-      <section id="menu" aria-labelledby="title">
-        <div class="menu-brand">
-          <h1 id="title"><img src="%BASE_URL%brand/rumble.png" alt="TRONK RUMBLE"></h1>
-        </div>
+      <section id="menu" aria-label="Menú del juego">
+        <nav id="menu-nav" aria-label="Menús">
+          <button type="button" data-open="home" aria-current="page">Inicio</button>
+          <button type="button" data-open="fighters">Luchadores</button>
+          <button type="button" data-open="pass">Pase de batalla</button>
+          <button type="button" data-open="shop">Tienda</button>
+          <button type="button" data-open="options">Opciones</button>
+        </nav>
+
+        <section class="home-screen" data-screen="home" aria-labelledby="title">
+          <div class="home-hero">
+            <h1 id="title"><img src="%BASE_URL%brand/rumble.png" alt="TRONK RUMBLE"></h1>
+            <div id="home-stage" aria-hidden="true"></div>
+            <button class="home-fighter" type="button" id="change-fighter">
+              <span class="portrait-frame" id="home-portrait" data-portrait="bronko"><img src="%BASE_URL%portraits/bronko-icon.webp" width="176" height="176" alt=""></span>
+              <span><span class="home-caption">Tu luchador</span><strong id="home-name">Bronko</strong></span>
+              <span class="home-change">Cambiar <span aria-hidden="true">→</span></span>
+            </button>
+          </div>
+        <section id="queue" aria-labelledby="queue-title">
+          <h2 id="queue-title">Modo de juego</h2>
+          <fieldset id="modes" aria-labelledby="queue-title">
+            <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
+            <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
+            <label><input type="radio" name="mode" value="football"><span><b>Fútbol</b><small>Primero a 3 goles</small></span></label>
+            <label><input type="radio" name="mode" value="hill"><span><b>Rey de la Colina</b><small>25 s de control</small></span></label>
+          </fieldset>
+          <label class="arena-picker">Arena
+            <select id="arena-select" aria-describedby="arena-description"></select>
+            <span id="arena-description"></span>
+          </label>
+          <div class="queue-actions">
+            <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
+            <button id="online" type="button" class="quiet">Jugar online</button>
+            <button id="practice" type="button" class="quiet" disabled>Practicar combate</button>
+          </div>
+          <p id="play-status" role="status"></p>
+          <p class="controller-hint"><kbd data-pad-key="a">A</kbd> elegir · En Arena, ←/→ cambia el mapa</p>
+        </section>
+        </section>
+
+        <section class="fighters-screen" data-screen="fighters" aria-labelledby="roster-title" hidden>
         <section class="roster-setup" aria-labelledby="roster-title">
           <h2 id="roster-title">Elige tu luchador</h2>
           <div id="roster" role="group" aria-labelledby="roster-title"></div>
@@ -42,30 +83,56 @@
               <label>Empuje <meter id="fighter-force" min="0" max="10"></meter></label>
             </div>
           </div>
-        </section>
-        <section id="queue" aria-labelledby="queue-title">
-          <h2 id="queue-title">Modo de juego</h2>
-          <fieldset id="modes" aria-labelledby="queue-title">
-            <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
-            <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
-            <label><input type="radio" name="mode" value="football"><span><b>Fútbol</b><small>Primero a 3 goles</small></span></label>
-            <label><input type="radio" name="mode" value="hill"><span><b>Rey de la Colina</b><small>25 s de control</small></span></label>
-          </fieldset>
-          <label class="arena-picker">Arena
-            <select id="arena-select" aria-describedby="arena-description"></select>
-            <span id="arena-description"></span>
-          </label>
-          <div class="queue-actions">
-            <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
-            <button id="online" type="button" class="quiet">Jugar online</button>
-            <button id="practice" type="button" class="quiet" disabled>Practicar combate</button>
+          <div class="fighter-unlock" id="fighter-unlock" hidden>
+            <p id="unlock-message"></p>
+            <button type="button" class="action" id="unlock-fighter"></button>
           </div>
-          <p class="controller-hint">Cruceta o stick para navegar · <kbd data-pad-key="a">A</kbd> elegir · En Arena, ←/→ cambia el mapa</p>
         </section>
         <div id="inspection" hidden>
           <label><input id="bones" type="checkbox"> Ver esqueletos</label>
           <label>Clip <select id="clip"></select></label>
         </div>
+        </section>
+
+        <section class="activity-screen pass-screen" data-screen="pass" aria-labelledby="pass-title" hidden>
+          <div class="activity-heading">
+            <div><p class="season-name">Temporada 1 · Dársena de Ámbar</p><h2 id="pass-title">Pase de batalla</h2></div>
+            <div class="experience">
+              <span id="xp-value"></span>
+              <progress id="pass-xp" aria-label="Experiencia del pase"></progress>
+            </div>
+          </div>
+          <p class="activity-copy">Completa partidas contra la IA para ganar experiencia y reclamar recompensas.</p>
+          <ol id="pass-tiers" class="reward-grid"></ol>
+          <p id="pass-message" class="activity-message" role="status"></p>
+        </section>
+
+        <section class="activity-screen shop-screen" data-screen="shop" aria-labelledby="shop-title" hidden>
+          <div class="activity-heading"><h2 id="shop-title">Tienda</h2></div>
+          <p class="activity-copy">Usa Prismas del pase para equipar marcos en tu ficha y en tu tarjeta de combate.</p>
+          <ul id="shop-items" class="reward-grid"></ul>
+          <p id="shop-message" class="activity-message" role="status"></p>
+        </section>
+
+        <section class="activity-screen options-screen" data-screen="options" aria-labelledby="options-title" hidden>
+          <div class="activity-heading"><h2 id="options-title">Opciones</h2></div>
+          <div class="options-grid">
+            <section class="option-box" aria-labelledby="sound-title">
+              <h3 id="sound-title">Sonido</h3>
+              <label class="volume-label" for="volume">Volumen general <output id="volume-value" for="volume"></output></label>
+              <input id="volume" type="range" min="0" max="100" step="5">
+              <button id="mute" class="quiet audio-button" type="button" aria-pressed="false">Sonido activo</button>
+            </section>
+            <section class="option-box" aria-labelledby="camera-title">
+              <h3 id="camera-title">Cámara</h3>
+              <label><input id="camera-shake" type="checkbox"> Sacudidas en impactos</label>
+            </section>
+            <section class="option-box" aria-labelledby="input-title">
+              <h3 id="input-title">Entrada</h3>
+              <button id="show-controls" class="quiet" type="button">Ver controles</button>
+            </section>
+          </div>
+        </section>
       </section>
 
       <section id="hud" hidden aria-label="Estado de la partida">
@@ -89,9 +156,10 @@
           <p class="eyebrow">Fin de la partida</p>
           <h2 id="result"></h2>
           <p id="reason"></p>
+          <p id="round-reward" hidden></p>
           <div class="result-actions">
             <button id="again" class="action" type="button">Revancha <span aria-hidden="true">↗</span></button>
-            <button id="back" class="quiet" type="button">Cambiar luchadores</button>
+            <button id="back" class="quiet" type="button">Volver al inicio</button>
           </div>
         </div>
       </section>

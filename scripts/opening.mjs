@@ -77,10 +77,12 @@ try {
   assert.equal(await page.locator('#interface').evaluate(el => el.inert), false);
   assert.ok(await page.locator('#title img').evaluate(img => img.naturalWidth > 700));
   if (output) await page.screenshot({path: output + '/menu-desktop.png'});
-  await page.getByRole('button', { name: 'Controles', exact: true }).click();
+  await page.locator('[data-open=options]').click();
+  await page.locator('#show-controls').click();
   await page.getByRole('dialog', { name: 'Controles', exact: true }).waitFor({ state: 'visible' });
   await page.keyboard.press('Escape');
   await page.locator('#bindings').waitFor({ state: 'hidden' });
+  await page.locator('[data-open=home]').click();
   await page.locator('#start').click();
   await page.locator('#hud').waitFor({ state: 'visible' });
   if (output) await page.screenshot({path: output + '/arena.png'});

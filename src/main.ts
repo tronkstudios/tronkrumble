@@ -5,7 +5,7 @@ import { arenas, type ArenaId } from './arenas';
 import { createDock } from './dock';
 import { createArenaWorld } from './arena-worlds';
 import { disposeScenery, type ArenaScenery } from './scenery';
-import { sound, toggleMute, unlock } from './audio';
+import { configureAudio, sound, unlock } from './audio';
 import { createEffects } from './effects';
 import { createController, navigateController } from './controller';
 import { setupLobby } from './lobby';
@@ -15,12 +15,14 @@ import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
 import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
+import { menuScreens, mountProgression, type MenuScreen } from './menu';
+import { createProfileStore, fighterPrices, type Profile } from './progression';
 import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
 const menu = element('menu'), hud = element('hud'), finish = element('finish'), help = element('help');
-const status = element('status'), startButton = element<HTMLButtonElement>('start');
-const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
+const status = element('status'), playStatus = element('play-status'), startButton = element<HTMLButtonElement>('start');
+const onlineButton = element<HTMLButtonElement>('online');
 const bindings = element<HTMLDialogElement>('bindings');
 const fighterPreview = element('fighter-preview'), fighterStage = element('fighter-stage');
 const arenaSelect = element<HTMLSelectElement>('arena-select');
@@ -28,6 +30,8 @@ const inspection = new URLSearchParams(location.search).has('inspect');
 const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
 const mute = element<HTMLButtonElement>('mute'), again = element<HTMLButtonElement>('again');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const profile = createProfileStore(reducedMotion);
+configureAudio(profile.value.volume, profile.value.muted);
 const opening = createOpening(inspection || returningFromSteam(), reducedMotion);
 const portraitPath = (id: FighterId, frame: 'bust' | 'icon' = 'bust') =>
   import.meta.env.BASE_URL + 'portraits/' + id + (frame === 'icon' ? '-icon' : '') + '.webp';
@@ -65,7 +69,7 @@ async function boot() {
     void scenery.ready?.catch(error => {
       if (scenery !== next) return;
       displayedArena = undefined;
-      status.textContent = 'No se pudo cargar el arte de la arena. Vuelve a seleccionarla.';
+      playStatus.textContent = 'No se pudo cargar el arte de la arena. Vuelve a seleccionarla.';
       console.error(error);
     });
     return scenery;
@@ -89,7 +93,16 @@ async function boot() {
   let announcedGoals: readonly number[] = [0, 0];
   let previousPositions: Point[] = [];
   let seat = 0;
-  let chosen: FighterId = 'bronko';
+  let chosen = profile.value.active;
+  let viewed = chosen;
+  let screen: MenuScreen = 'home';
+  let rewardedRound: Match | undefined;
+  const screens = Array.from(menu.querySelectorAll<HTMLElement>('[data-screen]'));
+  const navigation = Array.from(menu.querySelectorAll<HTMLButtonElement>('#menu-nav [data-open]'));
+  const introElement = element('opening');
+  const volume = element<HTMLInputElement>('volume');
+  const shakeToggle = element<HTMLInputElement>('camera-shake');
+  const buyFighter = element<HTMLButtonElement>('unlock-fighter');
   let mode: ModeId = 'survival';
   const practiceButton = element<HTMLButtonElement>('practice');
   let selectedArena: ArenaId = 'turbine';
@@ -113,11 +126,12 @@ async function boot() {
     image.decoding = 'async';
     const name = document.createElement('strong');
     name.textContent = id.toUpperCase();
-    card.append(image, name);
+    const cost = document.createElement('span');
+    cost.className = 'fighter-cost';
+    card.append(image, name, cost);
     card.onclick = () => {
-      if (chosen === id && previewReady) return;
-      chosen = id;
-      void preview();
+      if (profile.value.unlocked.includes(id)) void profile.change({ kind: 'fighter', id });
+      if (viewed !== id || !previewReady) void preview(id);
     };
     rosterPanel.append(card);
     return card;
@@ -145,12 +159,73 @@ async function boot() {
     clip.add(new Option(name, name));
   }
   clip.onchange = () => { previewClip = clip.value; };
-  mute.onclick = () => {
-    const off = toggleMute();
-    mute.setAttribute('aria-pressed', String(off));
-    mute.textContent = off ? 'Sonido en silencio' : 'Sonido activo';
-    if (active()) mute.blur();
+  function refreshFighters(save: Profile) {
+    cards.forEach((card, index) => {
+      const id = roster[index], locked = !save.unlocked.includes(id);
+      card.toggleAttribute('data-locked', locked);
+      card.toggleAttribute('data-equipped', chosen === id);
+      card.setAttribute('aria-pressed', String(viewed === id));
+      card.querySelector('.fighter-cost')!.textContent = locked ? fighterPrices[id] + ' Fichas'
+        : chosen === id ? 'En uso' : '';
+    });
+    const locked = !save.unlocked.includes(viewed);
+    const price = fighterPrices[viewed];
+    element('fighter-unlock').hidden = !locked;
+    buyFighter.disabled = !locked || save.fichas < price;
+    buyFighter.textContent = 'Desbloquear · ' + price + ' Fichas';
+    element('unlock-message').textContent = save.fichas < price
+      ? 'Te faltan ' + (price - save.fichas) + ' Fichas. Gánalas jugando contra la IA.' : 'Disponible con tus Fichas.';
+    const home = element('home-portrait');
+    home.dataset.portrait = chosen;
+    const icon = home.querySelector('img')!;
+    if (icon.getAttribute('src') !== portraitPath(chosen, 'icon')) icon.src = portraitPath(chosen, 'icon');
+    element('home-name').textContent = chosen;
+  }
+
+  function openScreen(next: MenuScreen, focus = true) {
+    if (launching) return;
+    screen = next;
+    document.body.dataset.screen = next;
+    screens.forEach(panel => { panel.hidden = panel.dataset.screen !== next; });
+    navigation.forEach(button => {
+      if (button.dataset.open === next) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    if (next === 'home' && (viewed !== chosen || !previewReady) && introElement.hidden) void preview(chosen);
+    snapCamera = true;
+    if (focus) {
+      const target = next === 'fighters' ? cards.find(card => card.dataset.fighter === viewed) : navigation.find(button => button.dataset.open === next);
+      target?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+
+  mountProgression(profile);
+  profile.subscribe(save => {
+    const changed = chosen !== save.active;
+    chosen = save.active;
+    document.body.dataset.frame = save.frame;
+    volume.value = String(save.volume);
+    element('volume-value').textContent = save.volume + '%';
+    shakeToggle.checked = save.shake;
+    mute.setAttribute('aria-pressed', String(save.muted));
+    mute.textContent = save.muted ? 'Sonido en silencio' : 'Sonido activo';
+    configureAudio(save.volume, save.muted);
+    refreshFighters(save);
+    refreshStartButtons();
+    if (changed && screen === 'home' && !match && !launching && introElement.hidden) void preview(chosen);
+  });
+  navigation.forEach((button, i) => { button.onclick = () => openScreen(menuScreens[i]); });
+  element('change-fighter').onclick = () => openScreen('fighters');
+  introElement.addEventListener('introclosed', () => openScreen('home', false));
+  buyFighter.onclick = () => { void profile.change({ kind: 'fighter', id: viewed }); };
+  volume.oninput = () => {
+    configureAudio(volume.valueAsNumber, profile.value.muted);
+    element('volume-value').textContent = volume.value + '%';
   };
+  volume.onchange = () => { void profile.change({ kind: 'options', options: { volume: volume.valueAsNumber } }); };
+  shakeToggle.onchange = () => { void profile.change({ kind: 'options', options: { shake: shakeToggle.checked } }); };
+  mute.onclick = () => { void profile.change({ kind: 'options', options: { muted: !profile.value.muted } }); };
 
   function showModels(next: FighterModel[]) {
     for (const model of models) {
@@ -160,24 +235,26 @@ async function boot() {
     models = next;
     for (const model of models) scene.add(model.root, model.skeleton);
   }
+  function refreshStartButtons(disabled = launching) {
+    startButton.disabled = disabled || !previewReady || viewed !== chosen;
+    practiceButton.disabled = startButton.disabled;
+  }
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
     onlineButton.disabled = disabled;
     arenaSelect.disabled = disabled;
-    startButton.disabled = disabled || !previewReady;
-    practiceButton.disabled = disabled || !previewReady;
+    refreshStartButtons(disabled);
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
-  async function preview() {
+  async function preview(id: FighterId) {
+    viewed = id;
     const request = ++loadId;
     previewReady = false;
     fighterPreview.setAttribute('aria-busy', 'true');
-    const id = chosen;
-    startButton.disabled = true;
-    practiceButton.disabled = true;
-    startLabel.textContent = 'Jugar contra la IA';
+    refreshStartButtons();
     status.textContent = 'Cargando luchador…';
-    cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.fighter === id)));
+    if (screen === 'home') playStatus.textContent = 'Cargando luchador…';
+    refreshFighters(profile.value);
     element('chosen').textContent = id;
     fighterPreview.dataset.portrait = id;
     element('style-a').textContent = profiles[id].label;
@@ -190,14 +267,15 @@ async function boot() {
       showModels([model]);
       previewReady = true;
       status.textContent = inspection ? id + ' · ' + model.bones + ' huesos' : '';
+      playStatus.textContent = '';
     } catch (error) {
       if (request !== loadId) return;
       console.error(error);
-      status.textContent = 'No se pudo cargar el luchador. Pulsa su ficha para reintentar.';
+      status.textContent = playStatus.textContent = 'No se pudo cargar el luchador. Pulsa su ficha para reintentar.';
     } finally {
       if (request === loadId) {
         fighterPreview.removeAttribute('aria-busy');
-        startButton.disabled = practiceButton.disabled = !previewReady;
+        refreshStartButtons();
       }
     }
   }
@@ -267,6 +345,7 @@ async function boot() {
   }
   const leaveMatch = element<HTMLButtonElement>('leave-match');
   element('controls').onclick = () => { clearInput(); leaveMatch.hidden = !match; bindings.showModal(); };
+  element('show-controls').onclick = () => element('controls').click();
   leaveMatch.onclick = () => { bindings.close(); void back(Boolean(network)); };
   addEventListener('blur', clearInput);
   addEventListener('pointerdown', () => setInputDevice('keyboard'));
@@ -306,8 +385,12 @@ async function boot() {
       return;
     }
     if (pad.cancel && !finish.hidden) element('back').click();
-    else if (pad.pause && !menu.hidden) element('controls').click();
-    else if (pad.navigate || pad.confirm) navigateController(finish.hidden ? element('interface') : finish, pad.navigate, pad.confirm);
+    else if (pad.cancel && screen !== 'home') openScreen('home');
+    else if (pad.pause && !menu.hidden) openScreen('options');
+    else if (pad.switchPage && !menu.hidden) {
+      const index = menuScreens.indexOf(screen) + pad.switchPage;
+      openScreen(menuScreens[(index + menuScreens.length) % menuScreens.length]);
+    } else if (pad.navigate || pad.confirm) navigateController(finish.hidden ? element('interface') : finish, pad.navigate, pad.confirm);
   }
   function input(): MoveInput {
     const down = (key: string) => Number(keys.has(key));
@@ -337,7 +420,7 @@ async function boot() {
     launching = true;
     blockSelection(true);
     ++loadId;
-    status.textContent = 'Cargando partida…';
+    playStatus.textContent = 'Cargando partida…';
     try {
       const stage = showArena(arena);
       await stage.ready;
@@ -352,6 +435,7 @@ async function boot() {
       roomCode = online?.code;
       seat = online?.you ?? 0;
       match = new Match(ids, gameMode, arena, practice);
+      rewardedRound = undefined;
       objectiveArt?.dispose();
       objectiveArt = match.objective ? createObjectiveArt(match.objective) : undefined;
       if (objectiveArt) scene.add(objectiveArt.root);
@@ -361,6 +445,7 @@ async function boot() {
       clearInput();
       document.body.classList.add('in-match');
       finish.hidden = menu.hidden = true;
+      element('controls').hidden = false;
       hud.hidden = help.hidden = false;
       updateHelp();
       callout.dataset.tone = '';
@@ -379,18 +464,19 @@ async function boot() {
     } finally {
       launching = false;
       blockSelection(false);
-      status.textContent = '';
+      playStatus.textContent = '';
     }
   }
   function start(again = false, practice = Boolean(again && match?.practice)) {
-    if (!previewReady || launching) return;
+    if ((!again && (!previewReady || viewed !== chosen || screen !== 'home')) || launching) return;
     void unlock();
     const selected = again ? match?.mode ?? mode : mode;
     const gameMode = practice && selected !== 'football' ? 'score' : selected;
-    const fighters = lineup(chosen).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
+    const fighter = again && match ? match.fighters[seat].id : chosen;
+    const fighters = lineup(fighter).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
     void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined, practice).catch(error => {
       console.error(error);
-      status.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
+      playStatus.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
     });
   }
   startButton.onclick = () => start();
@@ -402,15 +488,17 @@ async function boot() {
     objectiveArt?.dispose();
     objectiveArt = undefined;
     showModels([]);
+    previewReady = false;
     finish.hidden = hud.hidden = help.hidden = true;
     menu.hidden = false;
+    element('controls').hidden = true;
+    openScreen('home', false);
     updateArenaChoice();
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
     callout.textContent = '';
-    await preview();
     if (online) lobby.open();
-    else cards.find(card => card.dataset.fighter === chosen)?.focus({ preventScroll: true });
+    else navigation[0].focus({ preventScroll: true });
   }
   again.onclick = () => network ? void back(true) : start(true);
   element('back').onclick = () => { void back(); };
@@ -538,6 +626,19 @@ async function boot() {
     element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : winnerName.toUpperCase() + ' GANA';
     element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
       : 'Fin de ' + modes[match.mode].name + '.';
+    const reward = element('round-reward');
+    reward.hidden = true;
+    if (!disconnected && !network && !match.practice && winner !== undefined && rewardedRound !== match) {
+      const round = match;
+      rewardedRound = round;
+      const won = winner !== null && (round.objective ? teamOf(winner, round.fighters.length) === teamOf(seat, round.fighters.length) : winner === seat);
+      void profile.change({ kind: 'round', won }).then(({ before, after }) => {
+        if (match !== round || finish.hidden) return;
+        reward.textContent = '+' + (after.fichas - before.fichas) + ' Fichas' +
+          (after.xp > before.xp ? ' · +' + (after.xp - before.xp) + ' XP' : '');
+        reward.hidden = false;
+      });
+    }
     again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
     finish.hidden = false;
     help.hidden = true;
@@ -560,7 +661,7 @@ async function boot() {
         callout.setAttribute('data-small', '');
         messageTime = .46;
       }
-      if (nearby && !reducedMotion && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
+      if (nearby && profile.value.shake && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
     }
   }
   function advancePositions(round: Match, advance: () => void) {
@@ -661,8 +762,12 @@ async function boot() {
   }
 
   function render(dt: number) {
+    if (!match && introElement.hidden && screen !== 'home' && screen !== 'fighters') return;
     const openingShot = opening.showingFighter && models.length > 0;
-    const stage = !openingShot && !match && !menu.hidden ? fighterStage.getBoundingClientRect() : undefined;
+    const stage = !openingShot && !match && !menu.hidden
+      ? screen === 'fighters' ? fighterStage.getBoundingClientRect()
+        : screen === 'home' ? element('home-stage').getBoundingClientRect() : undefined
+      : undefined;
     if (Boolean(stage) !== previewLighting) {
       previewLighting = Boolean(stage);
       sky.color.setHex(previewLighting ? 0xe2edff : 0xffe6ca);
@@ -729,13 +834,13 @@ async function boot() {
       desired.set(0, 1.85, distance);
       const model = models[0];
       if (model) {
-        model.root.visible = previewReady;
+        model.root.visible = previewReady && Boolean(stage?.height);
         model.root.position.set(0, 0, 0);
         model.root.rotation.y = -.23;
-        model.preview(dt, previewClip);
-        model.skeleton.visible = previewReady && inspection && bones.checked;
+        model.preview(dt, screen === 'fighters' ? previewClip : 'idle');
+        model.skeleton.visible = model.root.visible && screen === 'fighters' && inspection && bones.checked;
       }
-      if (wasOpening) { camera.position.copy(desired); tracked.copy(target); wasOpening = false; }
+      if (wasOpening || snapCamera) { camera.position.copy(desired); tracked.copy(target); wasOpening = snapCamera = false; }
     }
     tracked.lerp(target, 1 - Math.exp(-dt * 4.5));
     camera.position.lerp(desired, 1 - Math.exp(-dt * 4.8));
@@ -792,12 +897,13 @@ async function boot() {
   camera.position.set(.20, 2.57, 7.8);
   tracked.set(-.44, .88, .05);
   requestAnimationFrame(frame);
-  await preview();
+  openScreen('home', false);
+  await preview(introElement.hidden ? chosen : 'bronko');
   if (previewReady) opening.ready(); else opening.close();
   if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
+    ready: previewReady, selected: viewed, choice: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
     mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
@@ -815,5 +921,5 @@ async function boot() {
 void boot().catch(error => {
   console.error(error);
   opening.close();
-  status.textContent = 'No se pudo iniciar el juego. Comprueba que WebGL está disponible.';
+  playStatus.textContent = 'No se pudo iniciar el juego. Comprueba que WebGL está disponible.';
 });

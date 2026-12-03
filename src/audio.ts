@@ -24,6 +24,8 @@ let context: AudioContext | undefined;
 let master: GainNode;
 let noise: AudioBuffer;
 let muted = false;
+let volume = 75;
+const volumeGain = () => muted ? 0 : .49 * volume / 75;
 
 export async function unlock() {
   if (!('AudioContext' in window)) return false;
@@ -31,7 +33,7 @@ export async function unlock() {
     if (!context) {
       context = new AudioContext();
       master = context.createGain();
-      master.gain.value = muted ? 0 : .49;
+      master.gain.value = volumeGain();
       const compressor = context.createDynamicsCompressor();
       compressor.threshold.value = -15;
       compressor.ratio.value = 6;
@@ -47,10 +49,10 @@ export async function unlock() {
   }
 }
 
-export function toggleMute() {
-  muted = !muted;
-  if (context) master.gain.setTargetAtTime(muted ? 0 : .49, context.currentTime, .02);
-  return muted;
+export function configureAudio(level: number, silent: boolean) {
+  volume = level;
+  muted = silent;
+  if (context) master.gain.setTargetAtTime(volumeGain(), context.currentTime, .02);
 }
 
 function tone(c: AudioContext, output: AudioNode, at: number, [from, to, duration, volume]: Voice['body']) {

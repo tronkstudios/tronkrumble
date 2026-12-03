@@ -161,6 +161,14 @@ El validador de Blender `scripts/check-poses.py` analiza los GLB exportados en s
 
 La revisión final cubrió 6.345 poses de 109 clips en los nueve luchadores y no encontró intersecciones entre las zonas comprobadas. La prueba de Bur confirmó el apoyo de ambos pies en reposo, el ciclo de marcha y carrera y la recuperación tras las dos patadas. Pasaron la compilación, 36 pruebas automatizadas y la revisión de Chromium.
 
+## Menús y progresión local · 3 de diciembre de 2026
+
+Inicio concentra el modo, la arena y las acciones para jugar contra la IA, practicar o acceder a una sala online. Luchadores permite inspeccionar y seleccionar, con Bronko, Pico y Bur disponibles al inicio. Opciones guarda volumen, silencio y las sacudidas de cámara. La paleta combina ciruela, coral y cobre con menta, azul y violeta.
+
+La primera temporada, Dársena de Ámbar, tiene ocho niveles de 100 XP. Cada ronda completada contra la IA otorga 45 Fichas y 100 XP, o 65 Fichas y 150 XP si se gana. Las Fichas desbloquean luchadores. Las recompensas reclamadas del pase dan Fichas, Prismas o el marco Eclipse de Ámbar. Los Prismas compran marcos, que se reflejan en la selección y en la tarjeta de vida del jugador. La progresión y las opciones se guardan en el navegador. La vinculación con cuentas de Steam y la concesión autoritativa de recompensas online requieren un servicio de partida conectado a Supabase.
+
+Playwright completó una ronda de ocho, reclamó el primer nivel, equipó Cobre vivo, desbloqueó a Rusty y recuperó el perfil tras recargar. También se verificaron Intro, selección, HUD, menús en escritorio y móvil, y los 25 archivos originales con SHA-256. Pasaron 41 pruebas y la compilación de producción.
+
 ## Distribución en Steam
 
 La compilación de Vite sirve como base común para Steam y navegador. Menús, intro, modelos, fuentes y sonidos de Supervivencia se sirven desde la propia compilación. El paquete de Steam necesitará un anfitrión de escritorio con WebGL 2 y un ejecutable que inicie el juego. La selección del anfitrión, la integración de Steamworks y el envío a SteamPipe quedan pendientes.

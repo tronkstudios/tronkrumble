@@ -18,21 +18,24 @@ try {
   await page.goto(url);
   const ready = () => page.waitForFunction(() => window.rumbleInspect?.().ready);
   await ready();
+  await page.locator('[data-open=fighters]').click();
   const portraits = page.locator('.fighter-card img');
   assert.equal(await portraits.count(), 9);
-  assert.equal(await page.locator('.menu-brand p').count(), 0);
+  assert.equal(await page.locator('#start').isVisible(), false);
   await page.waitForFunction(() => [...document.querySelectorAll('.fighter-card img')]
     .every(img => img.naturalWidth === 384 && img.naturalHeight === 416));
   if (output) {
     await mkdir(output, { recursive:true });
     await page.screenshot({path: output + '/seleccion.png', fullPage:true});
   }
+  await page.locator('[data-open=home]').click();
   if (!process.env.TEST_SUPABASE_CONFIGURED) {
     await page.locator('#online').click();
     await page.getByRole('dialog', { name:'Sala online' }).waitFor({state:'visible'});
     assert.match(await page.locator('#lobby-message').textContent(), /Supabase/);
     await page.locator('#room-close').click();
   }
+  await page.locator('[data-open=fighters]').click();
   await page.locator('[data-fighter="bur"]').click();
   await ready();
   const preview = await page.evaluate(() => window.rumbleInspect());
@@ -44,6 +47,7 @@ try {
   assert.ok(preview.models[0].clips.includes('walk'));
   await page.waitForFunction(() => window.rumbleInspect()?.models[0].activeClip === 'idle');
 
+  await page.locator('[data-open=home]').click();
   for (const mode of ['survival','score']) {
     if (mode === 'score') {
       await page.goto(url);

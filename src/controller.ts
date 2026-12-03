@@ -38,7 +38,7 @@ export function createController() {
     const state = {
       movement: { x, z, sprint: Boolean(buttons[5]), guard: Boolean(buttons[6]) },
       action: actionButtons.find(([button]) => pressed(button))?.[1],
-      confirm: pressed(0), cancel: pressed(1), pause: pressed(9), reset: pressed(8), navigate,
+      confirm: pressed(0), cancel: pressed(1), pause: pressed(9), reset: pressed(8), navigate, switchPage: Number(pressed(5)) - Number(pressed(4)),
       used: Math.hypot(x, z) > .15 || buttons.some(Boolean),
       sony: /dualshock|dualsense|playstation|054c|sony/i.test(pad.id),
     };
@@ -57,6 +57,13 @@ export function navigateController(scope: HTMLElement, direction?: Direction, co
   if (selected instanceof HTMLSelectElement && selected.length && (confirm || direction === 'left' || direction === 'right')) {
     const offset = direction === 'left' ? -1 : 1;
     selected.selectedIndex = (selected.selectedIndex + offset + selected.length) % selected.length;
+    selected.dispatchEvent(new Event('change', { bubbles: true }));
+    return;
+  }
+  if (selected instanceof HTMLInputElement && selected.type === 'range' &&
+    (direction === 'left' || direction === 'right')) {
+    if (direction === 'left') selected.stepDown();
+    else selected.stepUp();
     selected.dispatchEvent(new Event('change', { bubbles: true }));
     return;
   }
@@ -82,11 +89,6 @@ export function navigateController(scope: HTMLElement, direction?: Direction, co
     const offset = Math.abs(origin.start + origin.end - target.start - target.end) / 2;
     const cost = primary + gap * 3 + offset * .25;
     if (cost < distance) { best = item; distance = cost; }
-  }
-  if (best?.closest('#queue') && selected.closest('#roster')) {
-    best = items.find(item => item.matches('#modes input:checked')) ?? best;
-  } else if (best?.closest('#roster') && selected.closest('#queue')) {
-    best = items.find(item => item.matches('.fighter-card[aria-pressed="true"]')) ?? best;
   }
   best?.focus();
 }

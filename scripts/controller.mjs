@@ -35,17 +35,21 @@ try {
   await page.waitForFunction(() => !document.querySelector('#start').disabled);
   await tap(0, () => page.waitForFunction(() => document.querySelector('#opening').dataset.phase === 'windup'));
   await tap(1, () => page.locator('#opening').waitFor({ state: 'hidden' }));
-  await focusIs('[data-fighter="bronko"]');
+  await focusIs('[data-open=home]');
   console.log('Entrada y salida de la intro con mando.');
 
   await page.goto(url + '/?inspect');
   await page.waitForFunction(() => window.rumbleInspect?.().ready);
-  await tap(15, () => focusIs('[data-fighter="bronko"]'));
+  await tap(5, () => focusIs('[data-fighter="bronko"]'));
   await tap(15, () => focusIs('[data-fighter="pico"]'));
   await tap(0, () => page.waitForFunction(() => window.rumbleInspect().selected === 'pico'));
   await page.waitForFunction(() => window.rumbleInspect().ready);
   await tap(15, () => focusIs('[data-fighter="rusty"]'));
-  await tap(15, () => focusIs('input[value="survival"]'));
+  await tap(0, () => page.waitForFunction(() => window.rumbleInspect().selected === 'rusty'));
+  assert.equal(await page.evaluate(() => window.rumbleInspect().choice), 'pico');
+  await tap(4, () => focusIs('[data-open=home]'));
+  await page.waitForFunction(() => window.rumbleInspect().ready && window.rumbleInspect().selected === 'pico');
+  await page.locator('input[value="survival"]').focus();
   await tap(13, () => focusIs('input[value="football"]'));
   await tap(0, () => page.waitForFunction(() => document.querySelector('input[value="football"]').checked));
   await tap(12, () => focusIs('input[value="survival"]'));

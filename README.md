@@ -1,15 +1,17 @@
 # TRONK RUMBLE
 
-Versión 0.6 de **TRONK RUMBLE**. Elige entre nueve luchadores y disputa partidas de ocho plazas. Los cuatro modos comparten cinco arenas, **La Turbina**, **Dársena de Ámbar**, **Caldera del Sol**, **Mercado del Vendaval** y **Observatorio del Eclipse**.
+Versión 0.6 de **TRONK RUMBLE**. Disputa partidas de ocho plazas con un plantel de nueve luchadores. Los cuatro modos comparten cinco arenas, **La Turbina**, **Dársena de Ámbar**, **Caldera del Sol**, **Mercado del Vendaval** y **Observatorio del Eclipse**.
 
 - **Supervivencia** · Gana el último luchador en pie.
 - **Refriega** · Reaparece tras caer. Gana quien consiga cinco eliminaciones o lidere al terminar los 150 segundos. Si los mejores puntúan igual, hay empate.
 - **Fútbol** · Dos equipos de cuatro. Empuja el balón o remata con J o K. Gana el primer equipo en marcar tres goles o el que lidere al terminar los 150 segundos.
 - **Rey de la Colina** · Dos equipos de cuatro. El equipo con más luchadores dentro de la zona acumula tiempo. Gana al sumar 25 segundos de control o al liderar cuando acaba la ronda.
 
-**Practicar combate** abre un ejercicio con un rival pasivo. Selecciona Fútbol para ver **Practicar remates**. Pulsa **R** para reiniciar el ejercicio.
+En **Inicio**, **Practicar combate** abre un ejercicio con un rival pasivo. Selecciona Fútbol para ver **Practicar remates**. Pulsa **R** para reiniciar el ejercicio.
 
 **Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. Al crearla, el anfitrión fija el modo y la arena seleccionados en el menú. La conexión online requiere un proyecto Supabase configurado con las migraciones de este repositorio.
+
+Completa partidas contra la IA para ganar Fichas y experiencia. Las Fichas desbloquean personajes en **Luchadores**. Reclama Prismas en el **Pase de batalla** y úsalos para comprar marcos en la **Tienda**. El progreso actual se guarda en el navegador.
 
 ## Ejecutar
 
@@ -20,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Abre la dirección que indica Vite. También puedes usar `iniciar-windows.bat`. Si el navegador requiere un gesto para reproducir audio, pulsa **Entrar al juego** para activar la intro. **Saltar intro** va directamente al menú. Elige tu retrato, el modo y un tipo de partida.
+Abre la dirección que indica Vite. También puedes usar `iniciar-windows.bat`. Si el navegador requiere un gesto para reproducir audio, pulsa **Entrar al juego** para activar la intro. **Saltar intro** va directamente al menú. Selecciona tu personaje en **Luchadores** y elige modo, arena y partida en **Inicio**. En **Opciones** puedes ajustar el volumen y las sacudidas de cámara.
 
 La cruceta y el stick izquierdo recorren el menú. Pulsa **A** o **✕** para elegir y **B** o **○** para cerrar un diálogo. En el selector de arena, izquierda y derecha cambian de mapa.
 
@@ -52,6 +54,7 @@ Para las pruebas de navegador y las capturas, instala Chromium con `npx playwrig
 ```sh
 BASE_URL=http://localhost:4173 npm run test:browser
 BASE_URL=http://localhost:4173 npm run test:controller
+BASE_URL=http://localhost:4173 npm run test:progression
 BASE_URL=http://localhost:4173 npm run capture
 ```
 

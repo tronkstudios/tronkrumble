@@ -45,3 +45,8 @@ La vista previa de selección usa el modelo original y se encuadra dentro de `#f
 ## Comprobación de poses
 
 Después de hornear, ejecuta `blender -b --python-exit-code 1 -P scripts/check-poses.py` para comprobar contactos en los GLB. Puedes añadir `-- bur` u otros identificadores para repetir la comprobación de unos luchadores concretos. Al revisar brazos, utiliza la orientación de los hombros del rig y comprueba la recuperación de los golpes.
+
+
+## Menús y progreso local
+
+`src/progression.ts` contiene las reglas de monedas, pase y desbloqueos. Mantén las Fichas ligadas a partidas y los Prismas a cosméticos. Ejecuta `npm run test:progression` para comprobar una partida, el canje y la persistencia, y `npm run test:controller` al cambiar la navegación.
