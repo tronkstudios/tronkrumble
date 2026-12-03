@@ -37,7 +37,8 @@ try {
   await ready();
   const preview = await page.evaluate(() => window.rumbleInspect());
   assert.equal(preview.selected, 'bur');
-  assert.match(await page.locator('#chosen-portrait img').getAttribute('src'), /\/bur-icon\.webp$/);
+  assert.equal(await page.locator('#fighter-preview').getAttribute('data-portrait'), 'bur');
+  assert.equal(await page.locator('#chosen').textContent(), 'bur');
   assert.equal(preview.models[0].skinned, 1);
   assert.ok(preview.models[0].clips.includes('land'));
   assert.ok(preview.models[0].clips.includes('walk'));
@@ -50,7 +51,7 @@ try {
       await page.locator('input[value="score"]').check();
     }
     await page.locator('#arena-select').selectOption('dock');
-    assert.equal(await page.locator('#arena-name').textContent(), 'Dársena de Ámbar');
+    assert.equal(await page.locator('#arena-select option:checked').textContent(), 'Dársena de Ámbar');
     await page.locator('#start').click();
     await page.waitForFunction(expected => window.rumbleInspect()?.mode === expected &&
       window.rumbleInspect().fighters?.length === 8 && window.rumbleInspect().arena === 'dock', mode);

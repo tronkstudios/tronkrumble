@@ -14,14 +14,15 @@ import { loadFighter, type FighterModel } from './models';
 import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
-import { modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
+import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
 const menu = element('menu'), hud = element('hud'), finish = element('finish'), help = element('help');
 const status = element('status'), startButton = element<HTMLButtonElement>('start');
 const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
-const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
+const bindings = element<HTMLDialogElement>('bindings');
+const fighterPreview = element('fighter-preview'), fighterStage = element('fighter-stage');
 const arenaSelect = element<HTMLSelectElement>('arena-select');
 const inspection = new URLSearchParams(location.search).has('inspect');
 const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
@@ -94,7 +95,7 @@ async function boot() {
   let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
-  let snapCamera = false;
+  let snapCamera = false, previewLighting = false;
   let accumulator = 0, publishedFinish = false;
   let networkEvents: Match['events'] = [];
   let waitingSince = 0, lastHeartbeat = 0;
@@ -131,7 +132,6 @@ async function boot() {
   for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
   function updateArenaChoice() {
     const info = arenas[selectedArena];
-    element('arena-name').textContent = info.name;
     element('arena-description').textContent = info.description;
     showArena(selectedArena);
   }
@@ -171,17 +171,19 @@ async function boot() {
   async function preview() {
     const request = ++loadId;
     previewReady = false;
+    fighterPreview.setAttribute('aria-busy', 'true');
     const id = chosen;
     startButton.disabled = true;
     practiceButton.disabled = true;
     startLabel.textContent = 'Jugar contra la IA';
     status.textContent = 'Cargando luchador…';
     cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.fighter === id)));
-    element('chosen').textContent = id.toUpperCase();
-    const portrait = element('chosen-portrait');
-    portrait.dataset.portrait = id;
-    portrait.querySelector('img')!.src = portraitPath(id, 'icon');
+    element('chosen').textContent = id;
+    fighterPreview.dataset.portrait = id;
     element('style-a').textContent = profiles[id].label;
+    element<HTMLMeterElement>('fighter-speed').value = profiles[id].speed;
+    element<HTMLMeterElement>('fighter-reach').value = attackSpec('jab', id).reach;
+    element<HTMLMeterElement>('fighter-force').value = attackSpec('heavy', id).force;
     try {
       const model = await loadFighter(id);
       if (request !== loadId) { model.skeleton.dispose(); return; }
@@ -193,7 +195,10 @@ async function boot() {
       console.error(error);
       status.textContent = 'No se pudo cargar el luchador. Pulsa su ficha para reintentar.';
     } finally {
-      if (request === loadId) startButton.disabled = practiceButton.disabled = !previewReady;
+      if (request === loadId) {
+        fighterPreview.removeAttribute('aria-busy');
+        startButton.disabled = practiceButton.disabled = !previewReady;
+      }
     }
   }
 
@@ -355,7 +360,6 @@ async function boot() {
       previousPositions = match.fighters.map(f => f.body.translation());
       clearInput();
       document.body.classList.add('in-match');
-      arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
       hud.hidden = help.hidden = false;
       updateHelp();
@@ -399,7 +403,7 @@ async function boot() {
     objectiveArt = undefined;
     showModels([]);
     finish.hidden = hud.hidden = help.hidden = true;
-    menu.hidden = arenaCard.hidden = false;
+    menu.hidden = false;
     updateArenaChoice();
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
@@ -658,6 +662,23 @@ async function boot() {
 
   function render(dt: number) {
     const openingShot = opening.showingFighter && models.length > 0;
+    const stage = !openingShot && !match && !menu.hidden ? fighterStage.getBoundingClientRect() : undefined;
+    if (Boolean(stage) !== previewLighting) {
+      previewLighting = Boolean(stage);
+      sky.color.setHex(previewLighting ? 0xe2edff : 0xffe6ca);
+      sky.groundColor.setHex(previewLighting ? 0x4c4274 : 0x6f3a34);
+      sun.color.setHex(previewLighting ? 0xfff1de : 0xffdbc0);
+      bounce.color.setHex(previewLighting ? 0x9cbaff : 0xffad6a);
+    }
+    if (stage?.height) {
+      const offsetX = innerWidth / 2 - stage.left - stage.width / 2;
+      const offsetY = innerHeight / 2 - stage.top - stage.height / 2;
+      const view = camera.view;
+      if (!view?.enabled || view.fullWidth !== innerWidth || view.fullHeight !== innerHeight ||
+        view.offsetX !== offsetX || view.offsetY !== offsetY) {
+        camera.setViewOffset(innerWidth, innerHeight, offsetX, offsetY, innerWidth, innerHeight);
+      }
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     if (openingShot) {
       const stage = models[0];
       const phase = opening.poseTime();
@@ -701,16 +722,18 @@ async function boot() {
         model.skeleton.visible = model.root.visible && inspection && bones.checked;
       });
     } else {
-      const compact = innerWidth <= 780;
-      target.set(compact ? .04 : -.44, compact ? -.34 : .88, .05);
-      desired.set(.20, compact ? 2.25 : 2.57, compact ? 7.4 : 7.8);
+      const stageHeight = stage?.height || innerHeight * .52;
+      const stageFill = stageHeight < 300 ? .76 : .83;
+      const distance = 2.15 * innerHeight / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * stageHeight * stageFill);
+      target.set(0, 1.08, 0);
+      desired.set(0, 1.85, distance);
       const model = models[0];
       if (model) {
-        model.root.visible = true;
-        model.root.position.set(compact ? .05 : 1.65, 0, compact ? 1.45 : 1.70);
+        model.root.visible = previewReady;
+        model.root.position.set(0, 0, 0);
         model.root.rotation.y = -.23;
         model.preview(dt, previewClip);
-        model.skeleton.visible = inspection && bones.checked;
+        model.skeleton.visible = previewReady && inspection && bones.checked;
       }
       if (wasOpening) { camera.position.copy(desired); tracked.copy(target); wasOpening = false; }
     }

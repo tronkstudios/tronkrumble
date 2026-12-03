@@ -145,6 +145,14 @@ La configuración permite iniciar la intro, saltarla, elegir arena, practicar, j
 
 Pasaron 36 pruebas unitarias, la compilación de producción y la prueba de navegador de teclado, intro y HUD. Chromium comprobó la navegación por luchador, modo y arena, la práctica, el combate, la desconexión y una ronda completa de Supervivencia con revancha usando un mando estándar simulado. Se verificaron los SHA-256 de los 25 archivos originales.
 
+## Nuevo selector de luchadores · 3 de diciembre de 2026
+
+El selector reúne los nueve retratos, una vista en vivo del modelo original y los ajustes de partida. La ficha muestra el estilo, la velocidad, el alcance del golpe básico y el empuje del ataque fuerte a partir de las reglas de combate. La cámara encuadra al luchador dentro de su ficha según el tamaño de pantalla. La cuadrícula pasa a una columna en móviles. Los mandos saltan al modo activo al entrar desde el plantel y al luchador seleccionado al regresar.
+
+La interfaz usa azul tinta y turquesa, con acentos por luchador y por modo. La vista previa ilumina el modelo con una luz fría de relleno. La referencia de Brawl Stars fue la lectura rápida del plantel y la vista de preparación en 3D. [Notas de Supercell](https://supercell.com/brawlstars/en/blog/game-updates/release-notes-november-2026/)
+
+Se verificaron los nueve retratos, la selección de arena y luchador, el inicio de una ronda de ocho, la práctica con mando y el diseño de 1440 y 390 píxeles. Los SHA-256 de los 25 archivos originales coinciden con el manifiesto.
+
 ## Distribución en Steam
 
 La compilación de Vite sirve como base común para Steam y navegador. Menús, intro, modelos, fuentes y sonidos de Supervivencia se sirven desde la propia compilación. El paquete de Steam necesitará un anfitrión de escritorio con WebGL 2 y un ejecutable que inicie el juego. La selección del anfitrión, la integración de Steamworks y el envío a SteamPipe quedan pendientes.

@@ -57,7 +57,10 @@ try {
   console.log('Navegación por luchadores, modos y mapas con cruceta.');
   if (process.env.SCREENSHOTS_DIR) await page.screenshot({path: process.env.SCREENSHOTS_DIR + '/mando-menu.png'});
   await tap(13, () => focusIs('#start'));
-  await tap(13, () => focusIs('#practice'));
+  await tap(13, () => focusIs('#online, #practice'));
+  if (await page.locator('#online').evaluate(el => el === document.activeElement)) {
+    await tap(15, () => focusIs('#practice'));
+  }
   await tap(0, () => page.waitForFunction(() => window.rumbleInspect().practice && window.rumbleInspect().tick >= 8));
   assert.match(await page.locator('#help').textContent(), /RB correr/);
   const axes = (x, z) => page.evaluate(values => window.testPad.axes.splice(0, 2, ...values), [x, z]);

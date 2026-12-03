@@ -83,5 +83,10 @@ export function navigateController(scope: HTMLElement, direction?: Direction, co
     const cost = primary + gap * 3 + offset * .25;
     if (cost < distance) { best = item; distance = cost; }
   }
+  if (best?.closest('#queue') && selected.closest('#roster')) {
+    best = items.find(item => item.matches('#modes input:checked')) ?? best;
+  } else if (best?.closest('#roster') && selected.closest('#queue')) {
+    best = items.find(item => item.matches('.fighter-card[aria-pressed="true"]')) ?? best;
+  }
   best?.focus();
 }

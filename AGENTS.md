@@ -38,3 +38,6 @@ La práctica es una sesión local independiente del lobby. Comprueba el reinicio
 ## Controles de mando
 
 La Gamepad API usa el esquema estándar. Conserva la dirección del teclado, la intensidad analógica del stick y la pausa offline si se desconecta el mando activo. Ejecuta `npm run test:controller` cuando cambies la entrada o la navegación. Activa `PLAY_TO_RESULT=1` para incluir una ronda completa de Supervivencia y la revancha.
+
+
+La vista previa de selección usa el modelo original y se encuadra dentro de `#fighter-stage`. Al cambiar su distribución, comprueba los nueve retratos, el encuadre del modelo y el salto de foco entre plantel y opciones con mando.

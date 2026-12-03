@@ -32,7 +32,7 @@ try {
       const art = mode === 'survival' && model && page.waitForResponse(response => response.url().endsWith('/arenas/' + model + '.glb'));
       await page.locator('#arena-select').selectOption(arena);
       if (art) assert.ok((await art).ok());
-      assert.equal(await page.locator('#arena-name').textContent(), name);
+      assert.equal(await page.locator('#arena-select option:checked').textContent(), name);
       await page.locator('#start').click();
       await page.waitForFunction(({ arena, mode }) => {
         const match = window.rumbleInspect?.();

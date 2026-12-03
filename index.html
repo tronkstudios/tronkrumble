@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1b100d">
+  <meta name="theme-color" content="#101528">
   <title>TRONK RUMBLE</title>
   <link rel="icon" type="image/png" href="%BASE_URL%brand/rumble-icon.png">
   <link rel="stylesheet" href="/src/style.css">
@@ -24,47 +24,49 @@
         <div class="menu-brand">
           <h1 id="title"><img src="%BASE_URL%brand/rumble.png" alt="TRONK RUMBLE"></h1>
         </div>
-        <div class="setup roster-setup">
-          <div class="setup-top"><h2>Elige tu luchador</h2></div>
-          <div id="roster" role="group" aria-label="Luchadores"></div>
+        <section class="roster-setup" aria-labelledby="roster-title">
+          <h2 id="roster-title">Elige tu luchador</h2>
+          <div id="roster" role="group" aria-labelledby="roster-title"></div>
           <p id="status" role="status">Cargando luchador…</p>
-        </div>
-        <div id="inspection" hidden>
-          <label><input id="bones" type="checkbox"> Ver esqueletos</label>
-          <label>Clip <select id="clip"></select></label>
-        </div>
-        <section id="queue" class="setup" aria-labelledby="queue-title">
-          <div class="queue-fighter">
-            <div class="current-fighter">
-              <span id="chosen-portrait" class="portrait-frame" data-portrait="bronko"><img src="%BASE_URL%portraits/bronko-icon.webp" width="176" height="176" alt=""></span>
-              <div><p>Tu luchador</p><strong id="chosen"></strong></div>
+        </section>
+        <section id="fighter-preview" data-portrait="bronko" aria-labelledby="chosen">
+          <div id="fighter-stage" aria-hidden="true"></div>
+          <div class="fighter-details">
+            <div class="fighter-identity" aria-live="polite">
+              <h2 id="chosen">Bronko</h2>
+              <p id="style-a">Martillazo</p>
             </div>
-            <span id="style-a"></span>
+            <div class="fighter-stats" role="group" aria-label="Atributos">
+              <label>Velocidad <meter id="fighter-speed" min="0" max="7"></meter></label>
+              <label>Alcance <meter id="fighter-reach" min="0" max="3"></meter></label>
+              <label>Empuje <meter id="fighter-force" min="0" max="10"></meter></label>
+            </div>
           </div>
-          <fieldset id="modes">
-            <legend id="queue-title">Modo de juego</legend>
+        </section>
+        <section id="queue" aria-labelledby="queue-title">
+          <h2 id="queue-title">Modo de juego</h2>
+          <fieldset id="modes" aria-labelledby="queue-title">
             <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
             <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
-            <label><input type="radio" name="mode" value="football"><span><b>Fútbol</b><small>4 contra 4 · 3 goles</small></span></label>
-            <label><input type="radio" name="mode" value="hill"><span><b>Rey de la Colina</b><small>4 contra 4 · 25 s de control</small></span></label>
+            <label><input type="radio" name="mode" value="football"><span><b>Fútbol</b><small>Primero a 3 goles</small></span></label>
+            <label><input type="radio" name="mode" value="hill"><span><b>Rey de la Colina</b><small>25 s de control</small></span></label>
           </fieldset>
           <label class="arena-picker">Arena
             <select id="arena-select" aria-describedby="arena-description"></select>
             <span id="arena-description"></span>
           </label>
           <div class="queue-actions">
-            <button id="online" type="button" class="quiet">Jugar online</button>
             <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
+            <button id="online" type="button" class="quiet">Jugar online</button>
             <button id="practice" type="button" class="quiet" disabled>Practicar combate</button>
           </div>
           <p class="controller-hint">Cruceta o stick para navegar · <kbd data-pad-key="a">A</kbd> elegir · En Arena, ←/→ cambia el mapa</p>
         </section>
+        <div id="inspection" hidden>
+          <label><input id="bones" type="checkbox"> Ver esqueletos</label>
+          <label>Clip <select id="clip"></select></label>
+        </div>
       </section>
-
-      <aside id="arena-card" class="arena-card">
-        <span class="arena-icon" aria-hidden="true"><i></i></span>
-        <div><p>Arena de combate</p><strong id="arena-name">La Turbina</strong></div>
-      </aside>
 
       <section id="hud" hidden aria-label="Estado de la partida">
         <div class="round">
