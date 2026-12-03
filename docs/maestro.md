@@ -153,6 +153,14 @@ La interfaz usa azul tinta y turquesa, con acentos por luchador y por modo. La v
 
 Se verificaron los nueve retratos, la selección de arena y luchador, el inicio de una ronda de ocho, la práctica con mando y el diseño de 1440 y 390 píxeles. Los SHA-256 de los 25 archivos originales coinciden con el manifiesto.
 
+## Contactos en las poses de los luchadores · 3 de diciembre de 2026
+
+La dirección de los brazos se calcula a partir de los hombros del rig. En Bur, el giro entre hombros y pelvis colocaba el puño izquierdo dentro del pecho. Se ajustaron también la separación de codos, la guardia, los brazos durante la marcha y la trayectoria de recuperación de los golpes donde la forma de cada modelo lo requería.
+
+El validador de Blender `scripts/check-poses.py` analiza los GLB exportados en sus fotogramas e interpolaciones intermedias. Comprueba contactos entre manos, antebrazos, torso y cabeza a partir de las zonas de malla controladas principalmente por esos huesos. Se conservaron la geometría, los pesos, las texturas y las matrices de enlace de los nueve modelos.
+
+La revisión final cubrió 6.345 poses de 109 clips en los nueve luchadores y no encontró intersecciones entre las zonas comprobadas. La prueba de Bur confirmó el apoyo de ambos pies en reposo, el ciclo de marcha y carrera y la recuperación tras las dos patadas. Pasaron la compilación, 36 pruebas automatizadas y la revisión de Chromium.
+
 ## Distribución en Steam
 
 La compilación de Vite sirve como base común para Steam y navegador. Menús, intro, modelos, fuentes y sonidos de Supervivencia se sirven desde la propia compilación. El paquete de Steam necesitará un anfitrión de escritorio con WebGL 2 y un ejecutable que inicie el juego. La selección del anfitrión, la integración de Steamworks y el envío a SteamPipe quedan pendientes.

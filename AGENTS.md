@@ -41,3 +41,7 @@ La Gamepad API usa el esquema estándar. Conserva la dirección del teclado, la 
 
 
 La vista previa de selección usa el modelo original y se encuadra dentro de `#fighter-stage`. Al cambiar su distribución, comprueba los nueve retratos, el encuadre del modelo y el salto de foco entre plantel y opciones con mando.
+
+## Comprobación de poses
+
+Después de hornear, ejecuta `blender -b --python-exit-code 1 -P scripts/check-poses.py` para comprobar contactos en los GLB. Puedes añadir `-- bur` u otros identificadores para repetir la comprobación de unos luchadores concretos. Al revisar brazos, utiliza la orientación de los hombros del rig y comprueba la recuperación de los golpes.
