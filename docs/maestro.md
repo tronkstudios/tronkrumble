@@ -137,6 +137,14 @@ La guardia reduce el empuje y consume resistencia. Un golpe que supera la resist
 - Se revisaron las capturas del plantel con mallas y esqueletos superpuestos en movimiento. El salto produjo una señal Web Audio finita en renderizado offline. La evaluación de la mezcla con altavoces o auriculares sigue pendiente.
 - Se comprobó el manifiesto SHA-256 de los 25 archivos originales.
 
+## Mando y primera partida · 3 de diciembre de 2026
+
+El juego usa el esquema estándar de la Gamepad API. La cruceta y el stick recorren los menús, y el botón principal confirma el luchador, modo y partida. El stick aplica una zona muerta radial y conserva la intensidad de marcha. El movimiento diagonal del teclado conserva el límite anterior. Los avisos muestran los botones del mando activo y el diálogo Controles se abre con Menú, Options o Esc. Si el mando activo se desconecta durante una partida local, se abre el diálogo y la simulación se pausa.
+
+La configuración permite iniciar la intro, saltarla, elegir arena, practicar, jugar contra siete bots y accionar la revancha. Las salas online comparten el esquema de juego. Quedan por validar la entrada de texto nativa para códigos de sala, el uso físico del mando en Windows y Steam Deck y su comportamiento en el paquete de Steam. La guía oficial de compatibilidad explica los requisitos de navegación, iconos y teclado en pantalla. [Documentación de Steamworks](https://partner.steamgames.com/doc/steamhardware/compat)
+
+Pasaron 36 pruebas unitarias, la compilación de producción y la prueba de navegador de teclado, intro y HUD. Chromium comprobó la navegación por luchador, modo y arena, la práctica, el combate, la desconexión y una ronda completa de Supervivencia con revancha usando un mando estándar simulado. Se verificaron los SHA-256 de los 25 archivos originales.
+
 ## Distribución en Steam
 
 La compilación de Vite sirve como base común para Steam y navegador. Menús, intro, modelos, fuentes y sonidos de Supervivencia se sirven desde la propia compilación. El paquete de Steam necesitará un anfitrión de escritorio con WebGL 2 y un ejecutable que inicie el juego. La selección del anfitrión, la integración de Steamworks y el envío a SteamPipe quedan pendientes.
@@ -147,5 +155,5 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 
 - Conexión al proyecto Supabase alojado, prueba de Steam con cuentas reales, perfiles visibles, progresión y desbloqueos validados por un servidor de partida.
 - Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
-- Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
+- Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil, validación del mando en hardware real y revisión del rendimiento en equipos de gama baja.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.

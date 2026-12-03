@@ -57,6 +57,7 @@
             <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
             <button id="practice" type="button" class="quiet" disabled>Practicar combate</button>
           </div>
+          <p class="controller-hint">Cruceta o stick para navegar · <kbd data-pad-key="a">A</kbd> elegir · En Arena, ←/→ cambia el mapa</p>
         </section>
       </section>
 
@@ -116,16 +117,18 @@
           <button class="quiet" type="submit">Cerrar</button>
         </form>
         <table>
-          <thead><tr><th>Acción</th><th>Teclado</th></tr></thead>
+          <thead><tr><th>Acción</th><th>Teclado</th><th>Mando</th></tr></thead>
           <tbody>
-            <tr><th>Moverse</th><td><kbd>WASD</kbd></td></tr>
-            <tr><th>Correr</th><td><kbd>Mayús</kbd></td></tr>
-            <tr><th>Saltar</th><td><kbd>Espacio</kbd></td></tr>
-            <tr><th>Golpe básico</th><td><kbd>J</kbd></td></tr>
-            <tr><th>Golpe fuerte</th><td><kbd>K</kbd></td></tr>
-            <tr><th>Esquivar</th><td><kbd>L</kbd></td></tr>
-            <tr><th>Bloquear</th><td><kbd>Q</kbd></td></tr>
-            <tr><th>Parry</th><td><kbd>E</kbd></td></tr>
+            <tr><th>Moverse</th><td><kbd>WASD</kbd></td><td>Stick o cruceta</td></tr>
+            <tr><th>Correr</th><td><kbd>Mayús</kbd></td><td><kbd data-pad-key="rb">RB</kbd></td></tr>
+            <tr><th>Saltar</th><td><kbd>Espacio</kbd></td><td><kbd data-pad-key="a">A</kbd></td></tr>
+            <tr><th>Golpe básico</th><td><kbd>J</kbd></td><td><kbd data-pad-key="x">X</kbd></td></tr>
+            <tr><th>Golpe fuerte</th><td><kbd>K</kbd></td><td><kbd data-pad-key="y">Y</kbd></td></tr>
+            <tr><th>Esquivar</th><td><kbd>L</kbd></td><td><kbd data-pad-key="b">B</kbd></td></tr>
+            <tr><th>Bloquear</th><td><kbd>Q</kbd></td><td><kbd data-pad-key="lt">LT</kbd></td></tr>
+            <tr><th>Parry</th><td><kbd>E</kbd></td><td><kbd data-pad-key="lb">LB</kbd></td></tr>
+            <tr><th>Abrir controles</th><td><kbd>Esc</kbd></td><td><kbd data-pad-key="pause">Menú</kbd></td></tr>
+            <tr><th>Reiniciar práctica</th><td><kbd>R</kbd></td><td><kbd data-pad-key="reset">Vista</kbd></td></tr>
           </tbody>
         </table>
         <button id="leave-match" class="quiet" type="button" hidden>Salir de la partida</button>

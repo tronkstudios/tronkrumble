@@ -34,3 +34,7 @@ La ambientación editable de Dársena está en `art/arenas/darsena-ambar-arte.bl
 Los retratos del selector y de las barras se exportan desde las ilustraciones 2D de `art/portraits` con `npm run portraits`. Conserva la tarjeta propia separada de las siete rivales y verifica la legibilidad de ambas en escritorio y formato estrecho. El menú prescinde de subtítulos promocionales.
 
 La práctica es una sesión local independiente del lobby. Comprueba el reinicio, la resistencia y los remates con `npm run test:practice`. Conserva la duración de la retención de acciones en pasos de simulación.
+
+## Controles de mando
+
+La Gamepad API usa el esquema estándar. Conserva la dirección del teclado, la intensidad analógica del stick y la pausa offline si se desconecta el mando activo. Ejecuta `npm run test:controller` cuando cambies la entrada o la navegación. Activa `PLAY_TO_RESULT=1` para incluir una ronda completa de Supervivencia y la revancha.

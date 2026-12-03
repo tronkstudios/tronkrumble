@@ -240,6 +240,25 @@ test('sprint accelerates beyond walking and guard cancels it', () => {
   } finally { match.world.free(); }
 });
 
+test('analog walking scales to the stick and a keyboard diagonal stays capped', () => {
+  function speed(x: number, z: number) {
+    const match = new Match(['bur', 'pico'], 'score', 'turbine', true);
+    try {
+      const [bur, pico] = match.fighters;
+      bur.body.setTranslation({ x: 0, y: BODY_HEIGHT + .03, z: 0 }, true);
+      pico.body.setTranslation({ x: -4, y: BODY_HEIGHT + .03, z: 0 }, true);
+      for (let i = 0; i < 30; i++) match.step([{ ...neutral, x, z }, neutral]);
+      const velocity = bur.body.linvel();
+      return Math.hypot(velocity.x, velocity.z);
+    } finally { match.world.free(); }
+  }
+  const full = speed(1, 0);
+  assert.ok(full > 0);
+  const partial = speed(.5, 0);
+  assert.ok(partial > 0 && partial < full * .75);
+  assert.ok(Math.abs(speed(1, 1) / full - 1) < .05);
+});
+
 for (const arena of Object.keys(arenas) as ArenaId[]) {
   test(`football and hill have supported starts and complete on ${arena}`, () => {
     for (const mode of ['football', 'hill'] as const) {

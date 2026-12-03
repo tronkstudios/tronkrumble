@@ -22,16 +22,20 @@ npm run dev
 
 Abre la dirección que indica Vite. También puedes usar `iniciar-windows.bat`. Si el navegador requiere un gesto para reproducir audio, pulsa **Entrar al juego** para activar la intro. **Saltar intro** va directamente al menú. Elige tu retrato, el modo y un tipo de partida.
 
-| Acción | Teclado |
-| --- | --- |
-| Caminar | WASD |
-| Correr | Mantener Mayús mientras te mueves |
-| Saltar | Espacio |
-| Ataque básico | J |
-| Ataque fuerte | K |
-| Esquivar | L |
-| Bloquear | Q (mantener) |
-| Parry | E |
+La cruceta y el stick izquierdo recorren el menú. Pulsa **A** o **✕** para elegir y **B** o **○** para cerrar un diálogo. En el selector de arena, izquierda y derecha cambian de mapa.
+
+| Acción | Teclado | Xbox y mandos estándar | PlayStation |
+| --- | --- | --- | --- |
+| Caminar | WASD | Stick izquierdo o cruceta | Stick izquierdo o cruceta |
+| Correr | Mantener Mayús | Mantener RB | Mantener R1 |
+| Saltar | Espacio | A | ✕ |
+| Ataque básico | J | X | □ |
+| Ataque fuerte | K | Y | △ |
+| Esquivar | L | B | ○ |
+| Bloquear | Mantener Q | Mantener LT | Mantener L2 |
+| Parry | E | LB | L1 |
+| Abrir controles | Esc | Menú | Options |
+| Reiniciar práctica | R | Vista | Crear/Share |
 
 Golpear por detrás atraviesa la guardia. Bloquear consume resistencia, y si queda poca una guardia puede romperse. El parry exige anticipar el impacto. Los golpes fuertes empujan más cerca del borde y cuanto menos PV le quedan al rival.
 
@@ -47,6 +51,7 @@ Para las pruebas de navegador y las capturas, instala Chromium con `npx playwrig
 
 ```sh
 BASE_URL=http://localhost:4173 npm run test:browser
+BASE_URL=http://localhost:4173 npm run test:controller
 BASE_URL=http://localhost:4173 npm run capture
 ```
 

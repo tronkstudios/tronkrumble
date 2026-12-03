@@ -7,8 +7,9 @@ import { createArenaWorld } from './arena-worlds';
 import { disposeScenery, type ArenaScenery } from './scenery';
 import { sound, toggleMute, unlock } from './audio';
 import { createEffects } from './effects';
+import { createController, navigateController } from './controller';
 import { setupLobby } from './lobby';
-import { Match, type MoveInput, type Point } from './match';
+import { Match, neutral, type MoveInput, type Point } from './match';
 import { loadFighter, type FighterModel } from './models';
 import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
@@ -201,8 +202,46 @@ async function boot() {
     { Space: 'jump', KeyJ: 'jab', KeyK: 'heavy', KeyL: 'dodge', KeyE: 'parry' };
   const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'ShiftLeft', 'ShiftRight', ...Object.keys(actions)]);
   let queued: MoveInput['action'];
+  const readController = createController();
+  let controllerInput: MoveInput = neutral;
+  let controllerConnected = false;
+  type InputDevice = 'keyboard' | 'standard' | 'sony';
+  let inputDevice: InputDevice = 'keyboard';
+  const padLabels = {
+    standard: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', pause: 'Menú', reset: 'Vista' },
+    sony: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', pause: 'Options', reset: 'Share' },
+  };
+  function updateHelp() {
+    if (!match) return;
+    const shots = match.practice && match.mode === 'football';
+    const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
+    let text = pad
+      ? 'Stick mover · ' + pad.rb + ' correr · ' + pad.a + ' salto · ' + pad.x + ' ataque · ' + pad.y +
+        ' fuerte · ' + pad.b + ' esquiva · ' + pad.lt + ' bloqueo · ' + pad.lb + ' parry'
+      : 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+    if (shots) text = pad ? 'Stick mover · ' + pad.rb + ' correr · ' + pad.x + ' remate · ' + pad.y + ' tiro fuerte'
+      : 'WASD mover · Mayús correr · J remate · K tiro fuerte';
+    help.textContent = text + (match.practice ? ' · ' + (pad?.reset ?? 'R') + ' reiniciar' : '');
+    element('round-info').dataset.reset = pad?.reset ?? 'R';
+  }
+  function setInputDevice(device: InputDevice) {
+    if (inputDevice === device) return;
+    inputDevice = device;
+    document.body.toggleAttribute('data-gamepad', device !== 'keyboard');
+    const labels = padLabels[device === 'sony' ? 'sony' : 'standard'];
+    document.querySelectorAll<HTMLElement>('[data-pad-key]').forEach(key => {
+      key.textContent = labels[key.dataset.padKey as keyof typeof labels];
+    });
+    updateHelp();
+  }
   const active = () => match && match.result === undefined && (network || !bindings.open);
   addEventListener('keydown', event => {
+    if (!event.metaKey && !event.ctrlKey && !event.altKey) setInputDevice('keyboard');
+    if (event.code === 'Escape' && active() && !bindings.open && !event.repeat) {
+      event.preventDefault();
+      element('controls').click();
+      return;
+    }
     if (!active() || bindings.open || event.target instanceof HTMLButtonElement) return;
     if (match?.practice && event.code === 'KeyR') {
       event.preventDefault();
@@ -218,18 +257,61 @@ async function boot() {
   function clearInput() {
     keys.clear();
     queued = undefined;
+    controllerInput = neutral;
     if (match) match.fighters[seat].buffered = undefined;
   }
   const leaveMatch = element<HTMLButtonElement>('leave-match');
   element('controls').onclick = () => { clearInput(); leaveMatch.hidden = !match; bindings.showModal(); };
   leaveMatch.onclick = () => { bindings.close(); void back(Boolean(network)); };
   addEventListener('blur', clearInput);
+  addEventListener('pointerdown', () => setInputDevice('keyboard'));
   document.addEventListener('visibilitychange', clearInput);
+  function pollController(now: number) {
+    const pad = readController(now);
+    controllerInput = neutral;
+    if (!pad) {
+      if (controllerConnected && inputDevice !== 'keyboard') {
+        clearInput();
+        setInputDevice('keyboard');
+        if (active() && !network) element('controls').click();
+      }
+      controllerConnected = false;
+      return;
+    }
+    controllerConnected = true;
+    if (pad.used) setInputDevice(pad.sony ? 'sony' : 'standard');
+    const intro = element('opening');
+    const dialogue = document.querySelector<HTMLDialogElement>('dialog[open]');
+    if (!intro.hidden) {
+      if (pad.cancel) element('skip').click();
+      else if (pad.navigate || pad.confirm) navigateController(intro, pad.navigate, pad.confirm);
+      return;
+    }
+    if (dialogue) {
+      if (pad.cancel || (pad.pause && dialogue === bindings)) {
+        if (dialogue.dispatchEvent(new Event('cancel', { cancelable: true }))) dialogue.close();
+      } else if (pad.navigate || pad.confirm) navigateController(dialogue, pad.navigate, pad.confirm);
+      return;
+    }
+    if (active()) {
+      if (pad.pause) { element('controls').click(); return; }
+      if (pad.reset && match?.practice) { start(true); return; }
+      controllerInput = pad.movement;
+      if (pad.action) queued = pad.action;
+      return;
+    }
+    if (pad.cancel && !finish.hidden) element('back').click();
+    else if (pad.pause && !menu.hidden) element('controls').click();
+    else if (pad.navigate || pad.confirm) navigateController(finish.hidden ? element('interface') : finish, pad.navigate, pad.confirm);
+  }
   function input(): MoveInput {
     const down = (key: string) => Number(keys.has(key));
     const action = queued;
     queued = undefined;
-    return { x: down('KeyD') - down('KeyA'), z: down('KeyS') - down('KeyW'), guard: keys.has('KeyQ'), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'), action };
+    const x = down('KeyD') - down('KeyA'), z = down('KeyS') - down('KeyW');
+    return { x: x || z ? x : controllerInput.x, z: x || z ? z : controllerInput.z,
+      guard: keys.has('KeyQ') || controllerInput.guard,
+      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || controllerInput.sprint, action };
   }
 
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
@@ -276,10 +358,7 @@ async function boot() {
       arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
       hud.hidden = help.hidden = false;
-      help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
-      if (practice) help.textContent = gameMode === 'football'
-        ? 'WASD mover · Mayús correr · J remate · K tiro fuerte · R reiniciar'
-        : help.textContent + ' · R reiniciar';
+      updateHelp();
       callout.dataset.tone = '';
       callout.removeAttribute('data-small');
       callout.textContent = practice ? '' : '¡A LUCHAR!';
@@ -426,7 +505,7 @@ async function boot() {
     const ticks = competition || objective ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
     element('clock').textContent = round.practice ? 'Libre' : String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-    element('round-info').textContent = round.practice ? 'R · Reiniciar' : objective
+    element('round-info').textContent = round.practice ? (element('round-info').dataset.reset ?? 'R') + ' · Reiniciar' : objective
       ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
       : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
     if (objective) {
@@ -658,6 +737,7 @@ async function boot() {
     const wall = Math.max(0, (now - last) / 1000), dt = Math.min(.09, wall);
     last = now;
     if (!document.hidden) {
+      if (document.hasFocus()) pollController(now);
       if (active()) {
         if (network && !network.host) advanceRemote();
         else {

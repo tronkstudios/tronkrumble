@@ -14,7 +14,8 @@
     "portraits": "node scripts/portraits.mjs",
     "test:arenas": "node scripts/arenas.mjs",
     "test:team-modes": "node scripts/team-modes.mjs",
-    "test:practice": "node scripts/practice.mjs"
+    "test:practice": "node scripts/practice.mjs",
+    "test:controller": "node scripts/controller.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",

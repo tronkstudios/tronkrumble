@@ -6,7 +6,7 @@ Revisión del 2 de diciembre de 2026. La comparación usa documentación oficial
 | --- | --- | --- |
 | Brawlhalla | Entrenamiento con cajas de impacto visibles durante las ventanas activas. | El jugador tenía que entrar a una ronda con siete bots para aprender el alcance. Una pulsación breve durante la recuperación se descartaba. [Notas oficiales](https://cms.brawlhalla.com/news/2-12-3-patch-notes/) |
 | Rocket League | Práctica libre del balón y reposición para repetir acciones. | Fútbol solo permitía ensayar remates en un partido, mientras la IA disputaba el balón. [Controles oficiales de práctica](https://www.rocketleague.com/news/using-the-new-free-play-controls-and-training-pack-refresh) |
-| Party Animals | Controles de mando documentados y juego local desde la sala. | El control de TRONK RUMBLE sigue centrado en teclado. Falta validar la ruta de mando para Steam y Steam Deck. [Guía oficial de juego local](https://wp-support.partyanimals.com/2025/05/08/how-do-i-play-local-split-screen-with-multiple-players/) |
+| Party Animals | Controles de mando documentados y juego local desde la sala. | La versión auditada dependía del teclado. El mando estándar ya tiene navegación y combate en Chromium. Queda la validación en Steam y Steam Deck. [Guía oficial de juego local](https://wp-support.partyanimals.com/2025/05/08/how-do-i-play-local-split-screen-with-multiple-players/) |
 
 ## Cambios aplicados
 
@@ -17,7 +17,7 @@ Revisión del 2 de diciembre de 2026. La comparación usa documentación oficial
 
 ## Mejoras pendientes por prioridad
 
-1. Mando completo. Añadir navegación de menús, reasignación y símbolos según el dispositivo. Verificar con mando físico y Steam Deck.
+1. Validar el mando físico en Windows y Steam Deck. Integrar entrada de texto nativa y reasignación de controles antes de anunciar plena compatibilidad.
 2. Entrenamiento defensivo. Dar al rival de práctica patrones de ataque y mostrar las ventanas de impacto y parry para explicar qué pulsación falló.
 3. Prueba online real. Medir a ocho jugadores, reconexión y latencia entre regiones. La práctica local reduce la entrada inicial, y el rendimiento competitivo depende de una simulación autoritativa alojada.
 

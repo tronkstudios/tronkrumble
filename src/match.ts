@@ -160,7 +160,7 @@ export class Match {
     const pace = f.sprinting || (!f.grounded && Boolean(input.sprint)) ? SPRINT_MULTIPLIER : WALK_MULTIPLIER;
     const air = f.grounded ? 1 : .22;
     const edge = overFloor ? 1 : .38;
-    const speed = profiles[f.id].speed * pace * moving * edge;
+    const speed = profiles[f.id].speed * pace * moving * edge * (controlled ? Math.min(1, length) : 1);
     const b = f.body.linvel();
     f.body.setLinvel({ x: b.x + (dx * speed - b.x) * .24 * air, y: b.y,
       z: b.z + (dz * speed - b.z) * .24 * air }, true);
