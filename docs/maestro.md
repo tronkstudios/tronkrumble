@@ -106,3 +106,11 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 - Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
 - Tres arenas más por cada modo vigente y selección de mapas sincronizada en las salas online. La Turbina y Dársena de Ámbar comparten ambos modos contra la IA. Los tres escenarios provisionales quedan documentados como prototipos históricos.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.
+
+## Pausa y reinicio local · 0.6
+
+Las partidas contra la IA tienen un menú de pausa accesible desde la cabecera y con Esc. Si la ventana o la pestaña pierde el foco, se limpia la entrada y se detiene el reloj, la simulación y las animaciones. Se puede continuar, repetir la partida con la misma arena, modo y selección, o regresar al menú. La pausa local no se aplica a las salas online.
+
+La prueba de Chromium compara el reloj y las posiciones durante la pausa, comprueba el foco del diálogo y valida la reanudación, el reinicio y la vuelta a la selección.
+
+Validado con las 13 pruebas de simulación y red, una compilación de producción, la suite de Chromium con una ronda completa en Dársena de Ámbar y las capturas de inspección de los nueve modelos.

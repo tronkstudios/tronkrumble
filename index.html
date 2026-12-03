@@ -15,6 +15,7 @@
       <header class="masthead">
         <img src="%BASE_URL%brand/tronk-studios.png" class="studio" alt="Tronk Studios" width="648" height="112">
         <div class="top-actions">
+          <button id="pause" type="button" class="quiet" aria-keyshortcuts="Escape" hidden>Pausa</button>
           <button id="controls" type="button" class="quiet">Controles</button>
           <button id="mute" class="quiet audio-button" type="button" aria-pressed="false">Sonido activo</button>
         </div>
@@ -85,6 +86,15 @@
           </div>
         </div>
       </section>
+      <dialog id="pause-menu" aria-labelledby="pause-title">
+        <h2 id="pause-title">Partida en pausa</h2>
+        <div class="result-actions">
+          <button id="resume" class="action" type="button" autofocus>Continuar</button>
+          <button id="restart" class="quiet" type="button">Reiniciar partida</button>
+          <button id="exit-match" class="quiet" type="button">Volver al menú</button>
+        </div>
+        <p id="pause-status" role="status" hidden></p>
+      </dialog>
       <dialog id="online-lobby" aria-labelledby="online-title">
         <div class="bindings-head"><h2 id="online-title">Sala online</h2><button id="room-close" class="quiet" type="button">Cerrar</button></div>
         <p class="lobby-arena">Arena online · La Turbina</p>
@@ -119,6 +129,7 @@
             <tr><th>Esquivar</th><td><kbd>L</kbd></td></tr>
             <tr><th>Bloquear</th><td><kbd>Q</kbd></td></tr>
             <tr><th>Parry</th><td><kbd>E</kbd></td></tr>
+            <tr><th>Pausa (contra la IA)</th><td><kbd>Esc</kbd></td></tr>
           </tbody>
         </table>
       </dialog>

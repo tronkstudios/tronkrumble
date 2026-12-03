@@ -70,6 +70,33 @@ try {
     if (mode === 'survival') {
       assert.equal(ids[0], 'bur');
       await page.waitForFunction(() => window.rumbleInspect().tick >= 10);
+      const pause = page.getByRole('dialog', { name: 'Partida en pausa' });
+      await page.keyboard.press('Escape');
+      await pause.waitFor();
+      assert.equal(await page.locator('#resume').evaluate(button => button === document.activeElement), true);
+      const frozen = await page.evaluate(() => {
+        const { tick, positions } = window.rumbleInspect();
+        return { tick, positions };
+      });
+      await page.keyboard.press('j');
+      await page.waitForTimeout(300);
+      assert.deepEqual(await page.evaluate(() => {
+        const { tick, positions } = window.rumbleInspect();
+        return { tick, positions };
+      }), frozen);
+      if (output) await page.screenshot({path: output + '/pausa.png'});
+      await page.keyboard.press('Escape');
+      await pause.waitFor({state:'hidden'});
+      await page.waitForFunction(tick => window.rumbleInspect().tick > tick, frozen.tick);
+
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      await pause.waitFor();
+      await page.locator('#restart').click();
+      await pause.waitFor({state:'hidden'});
+      assert.deepEqual(await page.evaluate(() => window.rumbleInspect().fighters), ids);
+      assert.equal(await page.evaluate(() => window.rumbleInspect().arena), 'dock');
+      assert.equal(await page.evaluate(() => window.rumbleInspect().mode), 'survival');
+      await page.waitForFunction(() => window.rumbleInspect().tick >= 10);
       await page.keyboard.down('d');
       await page.waitForFunction(() => window.rumbleInspect().models[0].activeClip === 'walk');
       await page.keyboard.down('Shift');
@@ -89,6 +116,11 @@ try {
   assert.ok(narrowRivals.x >= 0 && narrowRivals.x + narrowRivals.width <= 390);
   assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && help.y >= narrowSelf.y + narrowSelf.height);
   if (output) await page.screenshot({path: output + '/hud-compacto.png'});
+  await page.getByRole('button', {name:'Pausa', exact:true}).click();
+  await page.getByRole('button', {name:'Volver al menú', exact:true}).click();
+  await ready();
+  assert.equal(await page.locator('#hud').isVisible(), false);
+  assert.equal(await page.locator('#pause').isVisible(), false);
   if (process.env.PLAY_TO_RESULT) {
     await page.setViewportSize({width: 740, height: 540});
     await page.goto(url);

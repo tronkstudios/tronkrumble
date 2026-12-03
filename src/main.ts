@@ -18,6 +18,9 @@ const menu = element('menu'), hud = element('hud'), finish = element('finish'), 
 const status = element('status'), startButton = element<HTMLButtonElement>('start');
 const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
 const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
+const pauseMenu = element<HTMLDialogElement>('pause-menu'), pauseButton = element<HTMLButtonElement>('pause');
+const resume = element<HTMLButtonElement>('resume'), restart = element<HTMLButtonElement>('restart');
+const exitMatch = element<HTMLButtonElement>('exit-match'), pauseStatus = element('pause-status');
 const arenaSelect = element<HTMLSelectElement>('arena-select');
 const inspection = new URLSearchParams(location.search).has('inspect');
 const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
@@ -189,8 +192,14 @@ async function boot() {
     { Space: 'jump', KeyJ: 'jab', KeyK: 'heavy', KeyL: 'dodge', KeyE: 'parry' };
   const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'ShiftLeft', 'ShiftRight', ...Object.keys(actions)]);
   let queued: MoveInput['action'];
-  const active = () => match && match.result === undefined && (network || !bindings.open);
+  const playing = () => match && match.result === undefined;
+  const paused = () => !network && (bindings.open || pauseMenu.open);
+  const active = () => playing() && !paused();
   addEventListener('keydown', event => {
+    if (event.code === 'Escape' && !event.repeat && openPause()) {
+      event.preventDefault();
+      return;
+    }
     if (!active() || bindings.open || !playable.has(event.code) || event.target instanceof HTMLButtonElement) return;
     event.preventDefault();
     keys.add(event.code);
@@ -199,8 +208,23 @@ async function boot() {
   addEventListener('keyup', e => keys.delete(e.code));
   function clearInput() { keys.clear(); queued = undefined; }
   element('controls').onclick = () => { clearInput(); bindings.showModal(); };
-  addEventListener('blur', clearInput);
-  document.addEventListener('visibilitychange', clearInput);
+  function openPause() {
+    if (!playing() || network || paused() || launching) return false;
+    clearInput();
+    pauseStatus.hidden = true;
+    pauseMenu.showModal();
+    return true;
+  }
+  pauseButton.onclick = openPause;
+  resume.onclick = () => pauseMenu.close();
+  pauseMenu.addEventListener('cancel', event => { if (launching) event.preventDefault(); });
+  pauseMenu.addEventListener('close', () => {
+    clearInput();
+    if (document.activeElement === pauseButton) pauseButton.blur();
+  });
+  const pauseOnLeave = () => { clearInput(); openPause(); };
+  addEventListener('blur', pauseOnLeave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnLeave(); });
   function input(): MoveInput {
     const down = (key: string) => Number(keys.has(key));
     const action = queued;
@@ -244,11 +268,14 @@ async function boot() {
       showModels(loaded);
       previousPositions = match.fighters.map(f => f.body.translation());
       clearInput();
+      if (pauseMenu.open) pauseMenu.close();
+      pauseButton.hidden = Boolean(online);
       document.body.classList.add('in-match');
       arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
       hud.hidden = help.hidden = false;
-      help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+      help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry'
+        + (online ? '' : ' · Esc pausa');
       callout.dataset.tone = '';
       callout.textContent = '¡A LUCHAR!';
       messageTime = .9;
@@ -268,20 +295,42 @@ async function boot() {
       status.textContent = '';
     }
   }
-  function start(again = false) {
+  function start() {
     if (!previewReady || launching) return;
     void unlock();
-    const gameMode = again ? match?.mode ?? mode : mode;
-    void launch(lineup(chosen), gameMode, again ? match?.arena ?? selectedArena : selectedArena).catch(error => {
+    void launch(lineup(chosen), mode, selectedArena).catch(error => {
       console.error(error);
       status.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
     });
   }
-  startButton.onclick = () => start();
+  async function restartRound() {
+    if (!match || network || launching) return;
+    const ids = match.fighters.map(fighter => fighter.id);
+    resume.disabled = restart.disabled = exitMatch.disabled = again.disabled = true;
+    pauseStatus.textContent = 'Cargando partida…';
+    pauseStatus.hidden = false;
+    try {
+      await launch(ids, match.mode, match.arena);
+    } catch (error) {
+      console.error(error);
+      const message = 'No se pudo reiniciar la partida. Puedes reintentar.';
+      if (pauseMenu.open) pauseStatus.textContent = message;
+      else element('reason').textContent = message;
+    } finally {
+      resume.disabled = restart.disabled = exitMatch.disabled = again.disabled = false;
+      if (pauseMenu.open) restart.focus();
+    }
+  }
+  restart.onclick = () => { void restartRound(); };
+  exitMatch.onclick = () => { void back(); };
+  startButton.onclick = start;
   async function back(online = false) {
     disconnect();
     match?.world.free();
     match = undefined;
+    clearInput();
+    if (pauseMenu.open) pauseMenu.close();
+    pauseButton.hidden = true;
     finish.hidden = hud.hidden = help.hidden = true;
     menu.hidden = arenaCard.hidden = false;
     updateArenaChoice();
@@ -292,7 +341,7 @@ async function boot() {
     if (online) lobby.open();
     else cards.find(card => card.dataset.fighter === chosen)?.focus({ preventScroll: true });
   }
-  again.onclick = () => network ? void back(true) : start(true);
+  again.onclick = () => network ? void back(true) : void restartRound();
   element('back').onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
@@ -376,7 +425,7 @@ async function boot() {
       : match.mode === 'score' ? 'Puntuación final de Refriega.' : 'Fin de Supervivencia.';
     again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
     finish.hidden = false;
-    help.hidden = true;
+    help.hidden = pauseButton.hidden = true;
     again.focus();
   }
 
@@ -532,7 +581,7 @@ async function boot() {
   function frame(now: number) {
     const wall = Math.max(0, (now - last) / 1000), dt = Math.min(.09, wall);
     last = now;
-    if (!document.hidden) {
+    if (!document.hidden && !paused()) {
       if (active()) {
         if (network && !network.host) advanceRemote();
         else {
@@ -555,6 +604,7 @@ async function boot() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight, false);
+    if (paused()) renderer.render(scene, camera);
   }
   resize();
   addEventListener('resize', resize);

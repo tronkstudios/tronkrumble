@@ -28,6 +28,9 @@ Abre la dirección que indica Vite. También puedes usar `iniciar-windows.bat`. 
 | Esquivar | L |
 | Bloquear | Q (mantener) |
 | Parry | E |
+| Pausar la partida contra la IA | Esc |
+
+Las partidas contra la IA se pausan al pulsar Esc, al usar el botón **Pausa** o al salir de la pestaña. Desde la pausa puedes continuar, reiniciar con la misma selección o volver al menú.
 
 Golpear por detrás atraviesa la guardia. Bloquear consume resistencia, y si queda poca una guardia puede romperse. El parry exige anticipar el impacto. Los golpes fuertes empujan más cerca del borde y cuanto menos PV le quedan al rival.
 

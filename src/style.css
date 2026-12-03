@@ -107,6 +107,12 @@ select:hover { border-color: #ffc089; }
 .result-actions .action { justify-content: center; }
 dialog { width: min(34rem,calc(100% - 2rem)); color: var(--cream); background: #281a16; border: 1px solid #d69568; border-top: 3px solid var(--orange); padding: 1.15rem; }
 dialog::backdrop { background: #120a09c9; }
+#pause-menu { max-width: 24rem; padding: 1.4rem; text-align: center; }
+#pause-title { margin: 0 0 1.2rem; font: 800 italic clamp(1.7rem,6vw,2.4rem)/1 var(--display); text-transform: uppercase; }
+#pause-menu .result-actions { display: grid; gap: .55rem; }
+#resume { grid-column: 1 / -1; }
+#pause-menu button { min-height: 44px; }
+#pause-status { margin: .85rem 0 0; color: var(--muted); }
 .bindings-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .bindings-head h2 { font: 800 italic 2.1rem/1 var(--display); margin: 0; text-transform: uppercase; }
 table { width: 100%; border-collapse: collapse; margin-top: .65rem; font-size: .875rem; }
