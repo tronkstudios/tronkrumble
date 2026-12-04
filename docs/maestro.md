@@ -211,3 +211,14 @@ Las victorias contra la IA guardan el mejor tiempo personal por modo y arena en 
 El final de partida muestra victoria, derrota o empate, un dato del modo y el tiempo de juego. En las rondas contra la IA se puede repetir o empezar en la siguiente arena con la misma selección desde el resultado. La pausa, los premios y las marcas personales conservan sus reglas.
 
 En pantallas táctiles hay una palanca analógica y botones que admiten dos dedos simultáneos. Teclado, mando y pantalla comparten el mismo formato de entrada. La pausa y la cancelación del gesto limpian la entrada activa. El [plan de entrega](entrega-y-lanzamiento.md#prueba-de-juego-y-evidencia-para-la-entrega) incluye una prueba con personas para medir la repetición voluntaria de rondas.
+
+
+## Dificultad, rotación y marcas personales · 0.6
+
+Las partidas contra la IA tienen tres niveles. Principiante deja más tiempo entre ataques y reduce la presión al acercarse. Normal conserva el ritmo anterior. Experto se acerca antes y, ante algunos ataques que ya han comenzado y podrían alcanzarle, bloquea o desvía el golpe dentro de la ventana normal. Los niveles cambian las decisiones, con las mismas reglas de daño, resistencia y alcance. En Fútbol, Experto se adelanta al balón en movimiento y aprovecha la parte exterior del alcance de sus remates.
+
+Cada partida nueva rota quién entra y dónde empieza. Revancha y el cambio de arena conservan el plantel y la dificultad. Desde el resultado, «Nuevos rivales» cambia la alineación con el mismo modo, arena y dificultad. La pestaña «Marcas» permite consultar los tiempos de victoria guardados en este dispositivo por modo, arena y dificultad. Los datos anteriores siguen accesibles en Normal.
+
+Validación reproducible: `npm run test:balance -- --difficulty=rookie`, `--difficulty=normal` y `--difficulty=expert` recorren dos alineaciones por cada cruce de modo y arena. Las pruebas de navegador cubren persistencia del nivel, filtros de marcas, cambios de rivales, mando y Fútbol en Experto.
+
+Pasaron 49 pruebas automatizadas, la compilación, Chromium con teclado, mando y táctil, la prueba de progresión y las capturas. Las 120 rondas del banco de balance terminaron. En Fútbol cerraron por goles 3 de 10 en Principiante, 8 de 10 en Normal y 6 de 10 en Experto. Los 25 archivos originales coinciden con el manifiesto SHA-256.

@@ -1,11 +1,14 @@
 import { arenas, type ArenaId } from './arenas';
+import { difficultyIds, readDifficulty, type Difficulty } from './ai';
 import { modes, roster, STEP, type FighterId, type ModeId } from './rules';
 
-type RecordKey = `${ModeId}/${ArenaId}`;
+type NormalRecordKey = `${ModeId}/${ArenaId}`;
+type RecordKey = NormalRecordKey | `${NormalRecordKey}/${Exclude<Difficulty, 'normal'>}`;
 type PersonalRecords = Partial<Record<RecordKey, number>>;
-export const recordKey = (mode: ModeId, arena: ArenaId): RecordKey => `${mode}/${arena}`;
+export const recordKey = (mode: ModeId, arena: ArenaId, difficulty: Difficulty = 'normal'): RecordKey =>
+  difficulty === 'normal' ? `${mode}/${arena}` : `${mode}/${arena}/${difficulty}`;
 const recordKeys = (Object.keys(modes) as ModeId[]).flatMap(mode =>
-  (Object.keys(arenas) as ArenaId[]).map(arena => recordKey(mode, arena)));
+  (Object.keys(arenas) as ArenaId[]).flatMap(arena => difficultyIds.map(level => recordKey(mode, arena, level))));
 const validTime = (ticks: unknown): ticks is number =>
   typeof ticks === 'number' && Number.isSafeInteger(ticks) && ticks > 0;
 export function formatRecord(ticks: number) {
@@ -42,6 +45,7 @@ export type Profile = {
   frames: FrameId[]; frame: FrameId; claimed: number[];
   volume: number; muted: boolean; shake: boolean;
   records: PersonalRecords;
+  difficulty: Difficulty;
 };
 type Change =
   | { kind: 'round'; won: boolean; record?: { key: RecordKey; ticks: number } }
@@ -49,7 +53,7 @@ type Change =
   | { kind: 'frame'; id: FrameId }
   | { kind: 'equip'; id: FrameId }
   | { kind: 'claim'; level: number }
-  | { kind: 'options'; options: Partial<Pick<Profile, 'volume' | 'muted' | 'shake'>> };
+  | { kind: 'options'; options: Partial<Pick<Profile, 'volume' | 'muted' | 'shake' | 'difficulty'>> };
 
 const starters = roster.filter(id => fighterPrices[id] === 0);
 const amount = (value: unknown, max = 999999) =>
@@ -69,6 +73,7 @@ export function readProfile(raw: string | null, reducedMotion = false): Profile 
   }
   return {
     fichas: amount(saved.fichas), prismas: amount(saved.prismas), xp, records,
+    difficulty: readDifficulty(saved.difficulty),
     unlocked, active: saved.active && unlocked.includes(saved.active) ? saved.active : 'bronko',
     frames: owned, frame: saved.frame && owned.includes(saved.frame) ? saved.frame : 'standard',
     claimed: allowed(saved.claimed, season.map((_, i) => i + 1)).filter(level => level * xpPerTier <= xp),

@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { difficulties, type Difficulty } from './ai';
 import { arenaSteering, arenaSupports, dock, dockFloors, footprints, type ArenaId } from './arenas';
 import { fields, HILL_RADIUS, Objective } from './objectives';
 import { isTeamMode, teamOf } from './rules';
@@ -42,9 +43,10 @@ export class Match {
   tick = 0;
   result: number | null | undefined;
   private readonly botDecision: number[] = [];
+  private readonly botDefense: number[] = [];
 
   constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine',
-    readonly practice = false, drill?: DefenseDrill) {
+    readonly practice = false, drill?: DefenseDrill, readonly difficulty: Difficulty = 'normal') {
     this.world.timestep = STEP;
     this.floors = this.createFloors();
     if (isTeamMode(mode)) this.objective = new Objective(mode, arena, this.world);
@@ -256,6 +258,7 @@ export class Match {
     const f = this.fighters[index], b = f.body.translation();
     if (f.eliminated) return neutral;
     const objective = this.objective;
+    const rhythm = difficulties[this.difficulty];
     if (objective?.ball) {
       const ball = objective.ball.translation();
       const team = teamOf(index, this.fighters.length);
@@ -264,7 +267,14 @@ export class Match {
       const aim = objective.field.z - ball.z;
       const shotZ = Math.max(-1, Math.min(1, aim / Math.max(2, objective.field.goalX - ball.x * sign)));
       const length = Math.hypot(dx, dz);
-      if (length < 2.05 && dx * sign > .40 && Math.abs(dz / Math.abs(dx) - shotZ) < .57) {
+      const expert = this.difficulty === 'expert';
+      const shotRange = expert ? Math.min(2.4, attackSpec('heavy', f.id).reach - .14) : 2.05;
+      if (length < shotRange && dx * sign > .40 && Math.abs(dz / Math.abs(dx) - shotZ) < .57) {
+        if (this.difficulty === 'rookie') {
+          if (f.move || this.tick < (this.botDecision[index] ?? 0)) return neutral;
+          this.botDecision[index] = this.tick + rhythm.cooldown;
+          return { ...neutral, action: 'jab' };
+        }
         return { ...neutral, action: 'heavy' };
       }
       const closer = this.fighters.filter((ally, slot) => {
@@ -282,13 +292,19 @@ export class Match {
         return { ...this.steer(b, target), guard: false, sprint: false };
       }
       const behind = { x: ball.x - sign * 1.20, z: ball.z - shotZ * 1.20 };
+      if (expert && length > 2.3) {
+        const velocity = objective.ball.linvel();
+        const lead = .16;
+        const ahead = { x: behind.x + velocity.x * lead, z: behind.z + velocity.z * lead };
+        if (arenaSupports(this.arena, ahead.x, ahead.z)) return { ...this.steer(b, ahead), guard: false, sprint: true };
+      }
       const target = arenaSupports(this.arena, behind.x, behind.z) ? behind : ball;
-      return { ...this.steer(b, target), guard: false, sprint: length > 2.4 };
+      return { ...this.steer(b, target), guard: false, sprint: length > (this.difficulty === 'rookie' ? 3.8 : 2.4) };
     }
     if (objective?.mode === 'hill' && (!rival || Math.hypot(b.x, b.z - objective.field.z) > HILL_RADIUS + .4)) {
       const team = teamOf(index, this.fighters.length);
       const slot = index % Math.ceil(this.fighters.length / 2);
-      return { ...this.steer(b, { x: (team === 0 ? -1 : 1) * .78, z: objective.field.z + (slot - 1.5) * .48 }), guard: false, sprint: true };
+      return { ...this.steer(b, { x: (team === 0 ? -1 : 1) * .78, z: objective.field.z + (slot - 1.5) * .48 }), guard: false, sprint: this.difficulty !== 'rookie' };
     }
     if (!rival) return neutral;
     const radial = Math.hypot(b.x, b.z);
@@ -297,13 +313,41 @@ export class Match {
     if (this.arena === 'turbine' && radial > RADIUS - .85 && (range > 2.0 || x * b.x + z * b.z > 0)) {
       return { x: -b.x, z: -b.z, guard: false };
     }
+    if (this.difficulty === 'expert') {
+      const defense = this.reactToAttack(index, f, rival, x, z, range);
+      if (defense) return defense;
+    }
     if (range > Math.min(1.86, 1.76 * profiles[f.id].reach)) {
-      return { ...this.steer(b, a), guard: false, sprint: range > 3 };
+      return { ...this.steer(b, a), guard: false, sprint: range > rhythm.sprintAt };
     }
     if (this.tick < (this.botDecision[index] ?? index * 6) || f.move) return neutral;
-    this.botDecision[index] = this.tick + 31 + (Math.floor(this.tick / 8 + index * 17) % 25);
+    this.botDecision[index] = this.tick + rhythm.cooldown + (Math.floor(this.tick / 8 + index * 17) % rhythm.variation);
     const pattern = (Math.floor(this.tick / 29) + index * 2) % 5;
+    if (this.difficulty === 'rookie') return { ...neutral, action: pattern === 0 ? 'heavy' : 'jab' };
     return { ...neutral, action: pattern < 3 ? 'heavy' : pattern === 4 && rival.move?.kind === 'heavy' ? 'parry' : 'jab' };
+  }
+
+  private reactToAttack(index: number, fighter: Fighter, rival: Fighter, x: number, z: number, range: number): MoveInput | undefined {
+    const move = rival.move;
+    if (fighter.move || this.tick < fighter.lockedUntil || fighter.stamina < 19 || !move || move.landed ||
+      (move.kind !== 'heavy' && move.kind !== 'jab')) return;
+    const age = this.tick - move.since;
+    const strike = attackSpec(move.kind, rival.id);
+    // Solo valora ataques visibles que ya han empezado y podrían alcanzarle.
+    if (age < 5 || age >= strike.end || strike.active - age > 5 || range > strike.reach ||
+      !inArc(-x, -z, rival.angle, strike.arc) || !inArc(x, z, fighter.angle, .12)) return;
+    const choice = (Math.floor(move.since / 7) + index * 3) % 8;
+    if (choice >= 5) return;
+    if (this.tick < (this.botDefense[index] ?? 0)) return;
+    if (choice < 2 && age < strike.active) {
+      this.botDefense[index] = this.tick + 78;
+      return { ...neutral, action: 'parry' };
+    }
+    if (fighter.stamina >= (move.kind === 'heavy' ? 34 : 19)) {
+      // Mantén la guardia durante la ventana de impacto si no hay contacto.
+      this.botDecision[index] = Math.max(this.botDecision[index] ?? 0, move.since + strike.end + 14);
+      return { ...neutral, guard: true };
+    }
   }
 
   private steer(from: Point, to: Pick<Point, 'x' | 'z'>) {

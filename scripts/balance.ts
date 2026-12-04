@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { difficulties, readDifficulty, type Difficulty } from '../src/ai';
 import { arenas, type ArenaId } from '../src/arenas';
 import { Match } from '../src/match';
 import {
@@ -13,8 +14,8 @@ const survivalCap = 2 * ROUND_LIMIT;
 const targets = { score: SCORE_GOAL, football: GOAL_TARGET, hill: HILL_TARGET };
 const seconds = (ticks: number) => Number((ticks * STEP).toFixed(2));
 
-function play(mode: ModeId, arena: ArenaId, ids: FighterId[]) {
-  const match = new Match(ids, mode, arena);
+function play(mode: ModeId, arena: ArenaId, ids: FighterId[], difficulty: Difficulty) {
+  const match = new Match(ids, mode, arena, false, undefined, difficulty);
   try {
     let knockouts = 0, ringOuts = 0;
     const cap = mode === 'survival' ? survivalCap : ROUND_LIMIT;
@@ -58,23 +59,27 @@ function describe(mode: ModeId, result: ReturnType<typeof play>) {
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.some(arg => arg !== '--json')) throw Error('Uso: tsx scripts/balance.ts [--json]');
+  const level = args.find(arg => arg.startsWith('--difficulty='))?.slice('--difficulty='.length);
+  if (args.some(arg => arg !== '--json' && arg !== '--difficulty=' + level) || level !== undefined && !Object.hasOwn(difficulties, level)) {
+    throw Error('Uso: tsx scripts/balance.ts [--json] [--difficulty=rookie|normal|expert]');
+  }
+  const difficulty = readDifficulty(level);
   await RAPIER.init();
   const scenarios = modeIds.flatMap((mode, modeIndex) => {
     const base = Array.from({ length: PARTY_SIZE }, (_, slot) => roster[(modeIndex + slot) % roster.length]);
     return arenaIds.map(arena => ({
       mode, arena, rounds: rotations.map(shift =>
-        play(mode, arena, base.map((_, slot) => base[(slot + shift) % base.length]))),
+        play(mode, arena, base.map((_, slot) => base[(slot + shift) % base.length]), difficulty)),
     }));
   });
   const rounds = scenarios.flatMap(scenario => scenario.rounds);
   const pending = rounds.filter(result => result.end === 'pendiente').length;
 
   if (args.includes('--json')) {
-    console.log(JSON.stringify({ seats: PARTY_SIZE, step: STEP, rotations, survivalCapSeconds: seconds(survivalCap),
+    console.log(JSON.stringify({ difficulty, seats: PARTY_SIZE, step: STEP, rotations, survivalCapSeconds: seconds(survivalCap),
       completed: rounds.length - pending, pending, scenarios }, null, 2));
   } else {
-    console.log(rounds.length + ' partidas de ' + PARTY_SIZE + ' bots. Cada modo usa la misma alineación en todas las arenas.');
+    console.log(difficulties[difficulty].name + ' · ' + rounds.length + ' partidas de ' + PARTY_SIZE + ' bots. Cada modo usa la misma alineación en todas las arenas.');
     console.log('La segunda ronda desplaza ' + rotations[1] + ' plazas. Se muestran segundos simulados y se observa Supervivencia hasta ' +
       seconds(survivalCap) + ' s. Los marcadores por equipos se leen Azul–Ámbar.');
     for (const mode of modeIds) {

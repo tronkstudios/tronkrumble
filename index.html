@@ -30,6 +30,7 @@
           <button type="button" data-open="pass">Pase de batalla</button>
           <button type="button" data-open="shop">Tienda</button>
           <button type="button" data-open="options">Opciones</button>
+          <button type="button" data-open="records">Marcas</button>
         </nav>
 
         <section class="home-screen" data-screen="home" aria-labelledby="title">
@@ -53,6 +54,10 @@
           <label class="arena-picker">Arena
             <select id="arena-select" aria-describedby="arena-description"></select>
             <span id="arena-description"></span>
+          </label>
+          <label class="arena-picker">Dificultad contra la IA
+            <select id="difficulty" aria-describedby="difficulty-description"></select>
+            <span id="difficulty-description"></span>
           </label>
           <div class="queue-actions">
             <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
@@ -158,6 +163,18 @@
             </section>
           </div>
         </section>
+        <section class="activity-screen records-screen" data-screen="records" aria-labelledby="records-title" hidden>
+          <div class="activity-heading"><h2 id="records-title">Marcas personales</h2></div>
+          <p class="activity-copy">Tus mejores tiempos de victoria contra la IA en este dispositivo.</p>
+          <div class="record-filters">
+            <label>Modo <select id="records-mode"></select></label>
+            <label>Dificultad <select id="records-difficulty"></select></label>
+          </div>
+          <table class="records-table">
+            <thead><tr><th scope="col">Arena</th><th scope="col">Mejor tiempo</th></tr></thead>
+            <tbody id="records-body"></tbody>
+          </table>
+        </section>
       </section>
 
       <section id="hud" hidden aria-label="Estado de la partida">
@@ -213,6 +230,7 @@
           <div class="result-actions">
             <button id="again" class="action" type="button">Revancha <span aria-hidden="true">↗</span></button>
             <button id="next-arena" class="quiet" type="button" hidden>Otra arena</button>
+            <button id="next-rivals" class="quiet" type="button" hidden>Nuevos rivales</button>
             <button id="back" class="quiet" type="button">Volver al inicio</button>
           </div>
         </div>

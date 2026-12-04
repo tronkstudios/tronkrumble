@@ -15,7 +15,7 @@ try {
   await page.goto(base + '/?inspect');
   await page.waitForFunction(() => window.rumbleInspect?.().ready, undefined, { timeout: 60000 });
   await page.screenshot({path: output + '/menu.png'});
-  for (const screen of ['pass', 'shop', 'options']) {
+  for (const screen of ['pass', 'shop', 'options', 'records']) {
     await page.locator('[data-open="' + screen + '"]').click();
     await page.screenshot({path: output + '/' + screen + '.png'});
   }

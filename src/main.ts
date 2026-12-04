@@ -1,6 +1,7 @@
 import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createArena } from './arena';
+import { difficulties, localLineup, readDifficulty, type Difficulty } from './ai';
 import { arenas, type ArenaId } from './arenas';
 import { createDock } from './dock';
 import { createArenaWorld } from './arena-worlds';
@@ -17,13 +18,14 @@ import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound }
 import { createOpening } from './opening';
 import { mountPerformancePanel } from './performance-panel';
 import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
-import { menuScreens, mountProgression, type MenuScreen } from './menu';
+import { menuScreens, mountProgression, mountRecords, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, formatRecord, recordKey, type Profile } from './progression';
 import type { DefenseDrill } from './training';
 import { drillNames, mountTrainingHud } from './training-hud';
 import { mountTouchControls } from './touch-controls';
 import { installFrame, snapshot } from './wire';
 
+type LaunchOptions = { online?: Lobby; practice?: boolean; drill?: DefenseDrill; skin?: FounderSkinId; difficulty?: Difficulty };
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
 const menu = element('menu'), hud = element('hud'), finish = element('finish'), help = element('help');
 const status = element('status'), playStatus = element('play-status'), startButton = element<HTMLButtonElement>('start');
@@ -31,6 +33,7 @@ const onlineButton = element<HTMLButtonElement>('online');
 const bindings = element<HTMLDialogElement>('bindings');
 const fighterPreview = element('fighter-preview'), fighterStage = element('fighter-stage');
 const arenaSelect = element<HTMLSelectElement>('arena-select');
+const difficultySelect = element<HTMLSelectElement>('difficulty');
 const inspection = new URLSearchParams(location.search).has('inspect');
 const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
 const mute = element<HTMLButtonElement>('mute'), again = element<HTMLButtonElement>('again');
@@ -99,6 +102,7 @@ async function boot() {
   let previousPositions: Point[] = [];
   let seat = 0;
   let chosen = profile.value.active;
+  let rosterRotation = 0;
   let viewed = chosen;
   let viewedSkin: FounderSkinId | undefined;
   let screen: MenuScreen = 'home';
@@ -163,9 +167,20 @@ async function boot() {
     };
   });
   for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
+  for (const [id, info] of Object.entries(difficulties)) difficultySelect.add(new Option(info.name, id));
+  difficultySelect.value = profile.value.difficulty;
+  const localDifficulty = () => readDifficulty(difficultySelect.value);
+  difficultySelect.onchange = () => {
+    updateDifficulty();
+    void profile.change({ kind: 'options', options: { difficulty: localDifficulty() } });
+  };
+  function updateDifficulty() {
+    element('difficulty-description').textContent = difficulties[localDifficulty()].description;
+    updateRecordTarget();
+  }
   function updateRecordTarget() {
     const target = element('play-record');
-    const ticks = profile.value.records[recordKey(mode, selectedArena)];
+    const ticks = profile.value.records[recordKey(mode, selectedArena, localDifficulty())];
     target.textContent = ticks ? 'Mejor victoria contra la IA · ' + formatRecord(ticks) : '';
     target.hidden = !ticks;
   }
@@ -236,6 +251,7 @@ async function boot() {
   }
 
   mountProgression(profile);
+  mountRecords(profile);
   profile.subscribe(save => {
     const changed = chosen !== save.active;
     chosen = save.active;
@@ -247,7 +263,8 @@ async function boot() {
     mute.textContent = save.muted ? 'Sonido en silencio' : 'Sonido activo';
     configureAudio(save.volume, save.muted);
     refreshFighters(save);
-    updateRecordTarget();
+    difficultySelect.value = save.difficulty;
+    updateDifficulty();
     refreshStartButtons();
     if (changed && screen === 'home' && !match && !launching && introElement.hidden) void preview(chosen);
   });
@@ -296,7 +313,7 @@ async function boot() {
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
     onlineButton.disabled = disabled;
-    arenaSelect.disabled = drillSelect.disabled = disabled;
+    arenaSelect.disabled = drillSelect.disabled = difficultySelect.disabled = disabled;
     refreshStartButtons(disabled);
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
@@ -491,10 +508,9 @@ async function boot() {
       sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || controllerInput.sprint || finger.sprint, action };
   }
 
-  const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
   const lobby = setupLobby(() => ({ fighter: chosen, mode, arena: selectedArena }), async state => {
     if (state.players.length !== PARTY_SIZE) throw Error('La sala debe estar completa para empezar.');
-    await launch(state.players.map(entry => entry.fighter), state.mode, state.arena, state);
+    await launch(state.players.map(entry => entry.fighter), state.mode, state.arena, { online: state });
   });
   onlineButton.onclick = lobby.open;
 
@@ -504,8 +520,8 @@ async function boot() {
     network = undefined;
     roomCode = undefined;
   }
-  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby,
-    practice = false, drill?: DefenseDrill, skin?: FounderSkinId) {
+  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId,
+    { online, practice = false, drill, skin, difficulty = 'normal' }: LaunchOptions = {}) {
     if (launching) return;
     launching = true;
     blockSelection(true);
@@ -524,7 +540,7 @@ async function boot() {
       network = connection;
       roomCode = online?.code;
       seat = online?.you ?? 0;
-      match = new Match(ids, gameMode, arena, practice, drill);
+      match = new Match(ids, gameMode, arena, practice, drill, difficulty);
       trainingHud.reset();
       rewardedRound = undefined;
       objectiveArt?.dispose();
@@ -568,10 +584,13 @@ async function boot() {
     const runDrill = again ? match?.training?.drill : chosenDrill;
     const drill = practice ? runDrill : undefined;
     const gameMode = practice && (drill || selected !== 'football') ? 'score' : selected;
-    const fighter = again && match ? match.fighters[seat].id : chosen;
-    const fighters = lineup(fighter).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
-    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined,
-      practice, drill, again && practice ? models[seat]?.skin : undefined).catch(error => {
+    const fighters = again && match ? match.fighters.map(fighter => fighter.id)
+      : practice ? localLineup(chosen).slice(0, gameMode === 'football' ? 1 : 2)
+      : localLineup(chosen, rosterRotation++);
+    const difficulty = practice ? 'normal' : again && match ? match.difficulty : localDifficulty();
+    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, {
+      practice, drill, difficulty, skin: again && practice ? models[seat]?.skin : undefined,
+    }).catch(error => {
       console.error(error);
       const message = 'No se pudo cargar la partida. Puedes reintentar.';
       if (again && match && match.result === undefined) {
@@ -585,7 +604,7 @@ async function boot() {
     const skin = founderSkinFor(viewed);
     if (!skin || !previewReady || launching) return;
     void unlock();
-    void launch(lineup(viewed).slice(0, 2), 'score', selectedArena, undefined, true, undefined, skin)
+    void launch(localLineup(viewed).slice(0, 2), 'score', selectedArena, { practice: true, skin })
       .catch(error => {
         console.error(error);
         status.textContent = 'No se pudo cargar la prueba del traje.';
@@ -614,7 +633,7 @@ async function boot() {
     if (online) lobby.open();
     else navigation[0].focus({ preventScroll: true });
   }
-  again.onclick = () => network ? void back(true) : start(true);
+  again.onclick = () => network ? void back(true) : continueRound('rematch');
   element('back').onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
@@ -742,26 +761,33 @@ async function boot() {
     }
   }
   const nextArenaButton = element<HTMLButtonElement>('next-arena');
+  const nextRivalsButton = element<HTMLButtonElement>('next-rivals');
   const arenaOrder = Object.keys(arenas) as ArenaId[];
   function nextArena(current: ArenaId) {
     return arenaOrder[(arenaOrder.indexOf(current) + 1) % arenaOrder.length];
   }
-  nextArenaButton.onclick = () => {
+  function continueRound(choice: 'rematch' | 'arena' | 'rivals') {
     if (!match || network || launching || finish.hidden) return;
-    const arena = nextArena(match.arena);
-    const ids = match.fighters.map(fighter => fighter.id);
+    const arena = choice === 'arena' ? nextArena(match.arena) : match.arena;
+    const previous = match.fighters.map(fighter => fighter.id);
+    let ids = previous;
+    if (choice === 'rivals') {
+      ids = localLineup(previous[seat], rosterRotation++);
+      if (ids.every(id => previous.includes(id))) ids = localLineup(previous[seat], rosterRotation++);
+    }
     const backButton = element<HTMLButtonElement>('back');
-    again.disabled = nextArenaButton.disabled = backButton.disabled = true;
-    void launch(ids, match.mode, arena).then(() => {
+    again.disabled = nextArenaButton.disabled = nextRivalsButton.disabled = backButton.disabled = true;
+    void launch(ids, match.mode, arena, { difficulty: match.difficulty }).then(() => {
       selectedArena = arena;
       arenaSelect.value = arena;
-      element('arena-description').textContent = arenas[arena].description;
-      updateRecordTarget();
+      updateArenaChoice();
     }).catch(error => {
       console.error(error);
-      element('reason').textContent = 'No se pudo cargar la arena. Puedes reintentarlo.';
-    }).finally(() => { again.disabled = nextArenaButton.disabled = backButton.disabled = false; });
-  };
+      element('reason').textContent = 'No se pudo cargar la partida. Puedes reintentarlo.';
+    }).finally(() => { again.disabled = nextArenaButton.disabled = nextRivalsButton.disabled = backButton.disabled = false; });
+  }
+  nextArenaButton.onclick = () => continueRound('arena');
+  nextRivalsButton.onclick = () => continueRound('rivals');
 
   function showResult(disconnected = false) {
     if (!match) return;
@@ -769,7 +795,7 @@ async function boot() {
     const winnerName = winner == null ? '' : match.objective ? teamNames[teamOf(winner, match.fighters.length)] : match.fighters[winner].id;
     element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : winnerName.toUpperCase() + ' GANA';
     element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
-      : modes[match.mode].name + ' · ' + arenas[match.arena].name;
+      : modes[match.mode].name + ' · ' + arenas[match.arena].name + (network ? '' : ' · ' + difficulties[match.difficulty].name);
     const reward = element('round-reward');
     const record = element('round-record');
     reward.hidden = record.hidden = true;
@@ -778,7 +804,7 @@ async function boot() {
     const summary = element('round-summary');
     summary.replaceChildren();
     summary.hidden = disconnected;
-    nextArenaButton.hidden = disconnected || Boolean(network) || match.practice;
+    nextArenaButton.hidden = nextRivalsButton.hidden = disconnected || Boolean(network) || match.practice;
     nextArenaButton.textContent = 'Ir a ' + arenas[nextArena(match.arena)].name;
     if (!disconnected) {
       const elapsedSeconds = Math.floor(match.tick * STEP);
@@ -799,7 +825,7 @@ async function boot() {
     if (!disconnected && !network && !match.practice && winner !== undefined && rewardedRound !== match) {
       const round = match;
       rewardedRound = round;
-      const key = recordKey(round.mode, round.arena);
+      const key = recordKey(round.mode, round.arena, round.difficulty);
       void profile.change({ kind: 'round', won, record: { key, ticks: round.tick } }).then(({ before, after }) => {
         if (match !== round || finish.hidden) return;
         reward.textContent = '+' + (after.fichas - before.fichas) + ' Fichas' +
@@ -1093,7 +1119,7 @@ async function boot() {
     ready: previewReady, selected: viewed, choice: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip, skin: m.skin })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
-    mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
+    mode: match?.mode, difficulty: match?.difficulty, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
     screen: match?.fighters.map(f => {
       const p = f.body.translation();
       const projected = new T.Vector3(p.x, p.y + .2, p.z).project(camera);

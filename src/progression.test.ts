@@ -76,3 +76,16 @@ test('personal times track only faster wins per mode and arena and validate save
   assert.deepEqual(readProfile(JSON.stringify(faster)).records, { [key]: 2000, [other]: 1800 });
   assert.deepEqual(readProfile(JSON.stringify({ records: { [key]: -2, bogus: 30 } })).records, {});
 });
+
+test('difficulty is persisted and legacy times remain in the Normal category', () => {
+  const normal = recordKey('survival', 'dock');
+  const expert = recordKey('survival', 'dock', 'expert');
+  const old = readProfile(JSON.stringify({ records: { [normal]: 3000 } }));
+  assert.equal(old.difficulty, 'normal');
+  assert.equal(old.records[expert], undefined);
+  const updated = progress(old, { kind: 'options', options: { difficulty: 'expert' } });
+  const won = progress(updated, { kind: 'round', won: true, record: { key: expert, ticks: 4100 } });
+  assert.deepEqual(readProfile(JSON.stringify(won)), won);
+  assert.deepEqual(won.records, { [normal]: 3000, [expert]: 4100 });
+  assert.equal(readProfile('{"difficulty":"bad"}').difficulty, 'normal');
+});

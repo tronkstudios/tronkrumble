@@ -21,6 +21,8 @@ try {
   ]) {
     await page.setViewportSize({ width: 880, height: 620 });
     await page.locator('#arena-select').selectOption(arena);
+    const difficulty = mode === 'football' ? 'expert' : 'normal';
+    await page.locator('#difficulty').selectOption(difficulty);
     await page.locator('input[value="' + mode + '"]').check();
     await page.locator('#start').click();
     await page.waitForFunction(mode => {
@@ -28,6 +30,7 @@ try {
       return state.mode === mode && state.tick >= 8 && state.fighters.length === 8 && state.objective;
     }, mode);
     assert.equal(await page.locator('#round-mode').textContent(), title);
+    assert.equal(await page.evaluate(() => window.rumbleInspect().difficulty), difficulty);
     assert.equal(await page.locator('.hud-card[data-team="0"]').count(), 4);
     assert.equal(await page.locator('.hud-card[data-team="1"]').count(), 4);
     assert.equal(await page.locator('#team-score').isVisible(), true);
