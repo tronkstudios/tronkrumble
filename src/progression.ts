@@ -1,5 +1,4 @@
 import { roster, type FighterId } from './rules';
-import { isFighterSkin, type SkinId } from './skins';
 
 export const profileKey = 'tronk-rumble.profile.v1';
 export const fighterPrices: Record<FighterId, number> = {
@@ -27,13 +26,11 @@ export const roundRewards = (won: boolean) => ({ fichas: won ? 65 : 45, xp: won 
 export type Profile = {
   fichas: number; prismas: number; xp: number; unlocked: FighterId[]; active: FighterId;
   frames: FrameId[]; frame: FrameId; claimed: number[];
-  skins: Partial<Record<FighterId, SkinId>>;
   volume: number; muted: boolean; shake: boolean;
 };
 type Change =
   | { kind: 'round'; won: boolean }
   | { kind: 'fighter'; id: FighterId }
-  | { kind: 'skin'; fighter: FighterId; id?: SkinId; select?: boolean }
   | { kind: 'frame'; id: FrameId }
   | { kind: 'equip'; id: FrameId }
   | { kind: 'claim'; level: number }
@@ -49,17 +46,11 @@ export function readProfile(raw: string | null, reducedMotion = false): Profile 
   try { saved = JSON.parse(raw ?? '{}') ?? {}; } catch { /* Start with the default profile. */ }
   const unlocked = [...new Set<FighterId>([...starters, ...allowed(saved.unlocked, roster)])];
   const owned = [...new Set<FrameId>(['standard', ...allowed(saved.frames, frameIds)])];
-  const skins: Profile['skins'] = {};
-  for (const fighter of unlocked) {
-    const skin = saved.skins?.[fighter];
-    if (isFighterSkin(fighter, skin)) skins[fighter] = skin;
-  }
   const xp = amount(saved.xp, totalXp);
   return {
     fichas: amount(saved.fichas), prismas: amount(saved.prismas), xp,
     unlocked, active: saved.active && unlocked.includes(saved.active) ? saved.active : 'bronko',
     frames: owned, frame: saved.frame && owned.includes(saved.frame) ? saved.frame : 'standard',
-    skins,
     claimed: allowed(saved.claimed, season.map((_, i) => i + 1)).filter(level => level * xpPerTier <= xp),
     volume: Number.isSafeInteger(saved.volume) ? amount(saved.volume, 100) : 75,
     muted: saved.muted === true, shake: typeof saved.shake === 'boolean' ? saved.shake : !reducedMotion,
@@ -78,16 +69,6 @@ export function progress(state: Profile, change: Change): Profile {
       return state.fichas < price ? state : {
         ...state, fichas: state.fichas - price, unlocked: [...state.unlocked, change.id], active: change.id,
       };
-    }
-    case 'skin': {
-      const { fighter, id, select } = change;
-      if (!state.unlocked.includes(fighter) || (id && !isFighterSkin(fighter, id))) return state;
-      const active = select ? fighter : state.active;
-      if (state.skins[fighter] === id && state.active === active) return state;
-      const skins = { ...state.skins };
-      if (id) skins[fighter] = id;
-      else delete skins[fighter];
-      return { ...state, active, skins };
     }
     case 'frame': {
       const price = frames[change.id].price;

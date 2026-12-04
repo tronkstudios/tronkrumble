@@ -60,20 +60,3 @@ test('a malformed save restores valid options and an unlocked fighter', () => {
   assert.deepEqual(save.claimed, []);
   assert.equal(readProfile('{').volume, 75);
 });
-
-test('skin preferences are fighter-specific, optional and independent of balances', () => {
-  const legacy = readProfile('{"fichas":80,"prismas":40,"xp":100}');
-  assert.deepEqual(legacy.skins, {});
-  const bronko = progress(legacy, { kind: 'skin', fighter: 'bronko', id: 'bronko-eclipse' });
-  assert.equal(bronko.skins.bronko, 'bronko-eclipse');
-  assert.equal(progress(bronko, { kind: 'skin', fighter: 'bronko', id: 'bur-darsena' }), bronko);
-  const bur = progress(bronko, { kind: 'skin', fighter: 'bur', id: 'bur-darsena', select: true });
-  assert.deepEqual(bur.skins, { bronko: 'bronko-eclipse', bur: 'bur-darsena' });
-  assert.equal(bur.active, 'bur');
-  assert.equal(progress(bur, { kind: 'skin', fighter: 'bur', id: 'bur-darsena', select: true }), bur);
-  assert.deepEqual(readProfile(JSON.stringify(bur)), bur);
-  const original = progress(bur, { kind: 'skin', fighter: 'bronko' });
-  assert.deepEqual(original.skins, { bur: 'bur-darsena' });
-  assert.deepEqual({ ...original, skins: {}, active: 'bronko' }, legacy);
-  assert.deepEqual(readProfile('{"skins":{"bronko":"bur-darsena","bur":"__proto__"}}').skins, {});
-});

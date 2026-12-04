@@ -54,7 +54,3 @@ Después de hornear, ejecuta `blender -b --python-exit-code 1 -P scripts/check-p
 ## Entrega académica y medición
 
 La [guía de entrega y lanzamiento](docs/entrega-y-lanzamiento.md) enlaza las sesiones del curso, la evidencia y las pruebas pendientes de red. F3 muestra métricas del renderer. Ejecuta `npm run test:performance` con el juego servido cuando cambies la instrumentación. Usa `npm run test:balance` para registrar rondas completas en los cuatro modos y cinco arenas antes y después de cambiar el balance.
-
-## Skins del Pack Fundador
-
-Los atlas de color alternativos conservan las UV de los modelos animados. `src/models.ts` aplica el atlas en un material del luchador que lo usa y conserva el resto de sus mapas. Incluye la apariencia solo al cargar el asiento local de prácticas y partidas contra la IA. Ejecuta `npm run test:skins` con Vite en marcha al cambiar el catálogo, sus texturas o la selección de skins.

@@ -1,41 +1,8 @@
 import { frameIds, frames, season, totalXp, xpPerTier, type createProfileStore, type Profile } from './progression';
-import { founderSkins, skinAsset, skinCatalog, type SkinId } from './skins';
 
 export const menuScreens = ['home', 'fighters', 'pass', 'shop', 'options'] as const;
 export type MenuScreen = typeof menuScreens[number];
 const byId = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
-
-export function mountFounderPack(trySkin: (skin: SkinId) => void) {
-  const list = byId('founder-skins');
-  for (const id of founderSkins) {
-    const skin = skinCatalog[id];
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'founder-card';
-    button.dataset.founderSkin = id;
-    button.setAttribute('aria-label', 'Probar ' + skin.name);
-    button.onclick = () => trySkin(id);
-    const art = new Image(400, 400);
-    art.src = skinAsset(id, 'card');
-    art.alt = '';
-    art.loading = 'lazy';
-    art.decoding = 'async';
-    const details = document.createElement('span');
-    details.className = 'founder-name';
-    const character = document.createElement('small');
-    character.textContent = skin.fighter;
-    const title = document.createElement('strong');
-    title.textContent = skin.name;
-    const action = document.createElement('span');
-    action.className = 'founder-action';
-    action.textContent = 'Probar';
-    details.append(character, title, action);
-    button.append(art, details);
-    item.append(button);
-    list.append(item);
-  }
-}
 
 function rewardCard(parent: HTMLElement, title: string, label: string, accent: string) {
   const item = document.createElement('li');

@@ -2,27 +2,14 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { BODY_HEIGHT, STEP, type FighterId } from './rules';
-import { isFighterSkin, skinAsset, type SkinId } from './skins';
 import type { Fighter } from './match';
 
 const loader = new GLTFLoader();
 const base = import.meta.env.BASE_URL + 'models/animated/';
 const cache = new Map<FighterId, ReturnType<GLTFLoader['loadAsync']>>();
-const skinLoader = new T.TextureLoader();
-const skinTextures = new Map<SkinId, Promise<T.Texture>>();
 let orientations: Promise<Record<FighterId, number>> | undefined;
 
-function loadSkin(id: SkinId) {
-  if (!skinTextures.has(id)) {
-    skinTextures.set(id, skinLoader.loadAsync(skinAsset(id, 'color')).catch(error => {
-      skinTextures.delete(id);
-      throw error;
-    }));
-  }
-  return skinTextures.get(id)!;
-}
-
-export async function loadFighter(id: FighterId, skin?: SkinId) {
+export async function loadFighter(id: FighterId) {
   if (!cache.has(id)) {
     cache.set(id, loader.loadAsync(base + id + '.glb').catch(error => {
       cache.delete(id);
@@ -36,11 +23,7 @@ export async function loadFighter(id: FighterId, skin?: SkinId) {
     orientations = undefined;
     throw error;
   });
-  const skinTexture = isFighterSkin(id, skin) ? loadSkin(skin).catch(error => {
-    console.warn('Skin no disponible:', skin, error);
-    return undefined;
-  }) : undefined;
-  const [gltf, angles, alternateColor] = await Promise.all([cache.get(id)!, orientations, skinTexture]);
+  const [gltf, angles] = await Promise.all([cache.get(id)!, orientations]);
   const model = clone(gltf.scene);
   const pivot = new T.Group();
   const root = new T.Group();
@@ -59,20 +42,6 @@ export async function loadFighter(id: FighterId, skin?: SkinId) {
   let bones = 0;
   let skinned = 0;
   let rightHand: T.Bone | undefined;
-  const skinMaterials = new Map<T.Material, T.MeshStandardMaterial>();
-  function applySkin(material: T.Material) {
-    if (!alternateColor || !(material instanceof T.MeshStandardMaterial) || !material.map) return material;
-    const existing = skinMaterials.get(material);
-    if (existing) return existing;
-    const replacement = material.clone();
-    const color = material.map.clone();
-    color.source = alternateColor.source;
-    color.name = skin!;
-    color.needsUpdate = true;
-    replacement.map = color;
-    skinMaterials.set(material, replacement);
-    return replacement;
-  }
   model.traverse(object => {
     if (object instanceof T.Bone) {
       bones++;
@@ -81,8 +50,6 @@ export async function loadFighter(id: FighterId, skin?: SkinId) {
     if (object instanceof T.SkinnedMesh) {
       object.castShadow = true;
       object.frustumCulled = false;
-      if (alternateColor) object.material = Array.isArray(object.material)
-        ? object.material.map(applySkin) : applySkin(object.material);
       skinned++;
     }
   });
@@ -128,19 +95,6 @@ export async function loadFighter(id: FighterId, skin?: SkinId) {
 
   return {
     root, skeleton, bones, skinned, clips: [...clips.keys()],
-    skin: skinMaterials.size ? skin : undefined,
-    dispose() {
-      mixer.stopAllAction();
-      mixer.uncacheRoot(model);
-      model.traverse(object => {
-        if (object instanceof T.SkinnedMesh) object.skeleton.dispose();
-      });
-      skeleton.dispose();
-      for (const material of skinMaterials.values()) {
-        material.map?.dispose();
-        material.dispose();
-      }
-    },
     get activeClip() { return action?.getClip().name; },
     preview(dt: number, name = 'idle') { animate(name, dt); },
     stage(dt: number, phase: number) { animate('intro', dt, 1, phase); },
