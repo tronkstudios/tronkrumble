@@ -78,6 +78,24 @@ select:hover { border-color: var(--mint); }
 #inspection select { display: inline-block; width: auto; }
 #inspection input { accent-color: var(--mint); }
 
+#performance-panel {
+  position: fixed; z-index: 4; right: .75rem; bottom: .75rem; pointer-events: none;
+  padding: .38rem .55rem; border: 1px solid #9ab5bd72; border-radius: 4px;
+  background: #141d2aee; color: var(--text); font-size: .73rem;
+}
+#performance-panel h2 { margin: 0 0 .25rem; color: var(--mint); font-size: inherit; }
+#performance-panel dl { display: flex; gap: .75rem; margin: 0; }
+#performance-panel dt { color: #b7c7da; }
+#performance-panel dd { margin: .1rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+body[data-screen=fighters]:not(.in-match) #performance-panel { left: .75rem; right: auto; }
+.in-match:has(#training-hud:not([hidden])) #performance-panel { bottom: 8.5rem; }
+.in-match:has(#help:not([hidden])) #performance-panel { bottom: 4.25rem; }
+@media (max-width: 650px) {
+  .in-match #performance-panel,
+  .in-match:has(#training-hud:not([hidden])) #performance-panel { bottom: 7rem; }
+  .in-match:has(#help:not([hidden])) #performance-panel { bottom: 9.5rem; }
+}
+
 #help { position: fixed; inset: auto clamp(.75rem,4vw,3rem) 1rem auto; margin: 0; width: fit-content; max-width: 48vw; text-align: center; background: #15203beb; border: 1px solid var(--line); border-radius: 2px; padding: .36rem .7rem; font-size: .73rem; }
 #callout { position: fixed; top: clamp(165px,27%,230px); width: 100%; text-align: center; pointer-events: none; color: var(--text); font: 800 italic clamp(2.40rem,6.6vw,6.2rem)/1 var(--display); text-shadow: .054em .076em #a64024, .085em .13em #301611, 0 .04em .25em #240e0b; letter-spacing: .015em; }
 #callout[data-tone=defense] { color:#ffe09f; }

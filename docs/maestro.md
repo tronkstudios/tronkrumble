@@ -1,5 +1,13 @@
 # TRONK RUMBLE · Documento maestro
 
+## Entrega académica y preparación online · 4 de diciembre de 2026
+
+El [plan de entrega y lanzamiento](entrega-y-lanzamiento.md) cruza las ocho sesiones de Aula en la Nube con las pruebas del repositorio. Registra el alcance de clase, la prueba con ocho cuentas pendiente y la propuesta de salas privadas con anfitrión. La venta se plantea como DLC cosmético con propiedad ligada a Steam. El inventario y los desbloqueos existentes se guardan en local. [Créditos de los activos](../CREDITOS.md).
+
+F3 abre el panel de FPS, llamadas de dibujo y triángulos. La medición toma datos de Three.js y deja que las reglas sigan a 60 Hz. `npm run test:balance` completó 40 rondas de ocho bots en las cinco arenas y los cuatro modos. Las diez rondas de Supervivencia duraron entre 13,65 y 17,55 segundos. Dos de los diez partidos de Fútbol llegaron al límite de tiempo. Se registran como referencia para las pruebas humanas.
+
+Pasaron la compilación, las 44 pruebas automatizadas y Playwright. La prueba de F3 comprueba el panel en el selector, en combate con ocho, en el HUD de 390 píxeles y en entrenamiento defensivo. Los FPS capturados proceden del renderizado por software de Chromium.
+
 ## Auditoría de jugabilidad · 2 de diciembre de 2026
 
 La práctica local permite ensayar combate contra un rival pasivo o rematar en Fútbol, con reinicio mediante R. El HUD muestra resistencia y reduce los avisos y la sacudida de impactos lejanos. Las entradas humanas se retienen siete pasos durante la recuperación. Consulta la [comparativa y las prioridades de mejora](auditoria-jugabilidad.md).

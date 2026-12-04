@@ -163,6 +163,14 @@
         <div class="training-timing" aria-hidden="true"><i></i><b></b></div>
         <p id="training-message" role="status"></p>
       </section>
+      <aside id="performance-panel" aria-labelledby="performance-title" hidden>
+        <h2 id="performance-title">Rendimiento</h2>
+        <dl>
+          <div><dt>FPS</dt><dd id="performance-fps">—</dd></div>
+          <div><dt>Llamadas de dibujo</dt><dd id="performance-calls">—</dd></div>
+          <div><dt>Triángulos</dt><dd id="performance-triangles">—</dd></div>
+        </dl>
+      </aside>
       <div id="callout" aria-hidden="true"></div>
       <p id="help" hidden></p>
 
@@ -214,6 +222,7 @@
             <tr><th>Parry</th><td><kbd>E</kbd></td><td><kbd data-pad-key="lb">LB</kbd></td></tr>
             <tr><th>Abrir controles</th><td><kbd>Esc</kbd></td><td><kbd data-pad-key="pause">Menú</kbd></td></tr>
             <tr><th>Reiniciar práctica</th><td><kbd>R</kbd></td><td><kbd data-pad-key="reset">Vista</kbd></td></tr>
+            <tr><th>Mostrar u ocultar rendimiento</th><td><kbd>F3</kbd></td><td>—</td></tr>
           </tbody>
         </table>
         <div class="pause-actions">

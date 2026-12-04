@@ -50,3 +50,7 @@ Después de hornear, ejecuta `blender -b --python-exit-code 1 -P scripts/check-p
 ## Menús y progreso local
 
 `src/progression.ts` contiene las reglas de monedas, pase y desbloqueos. Mantén las Fichas ligadas a partidas y los Prismas a cosméticos. Ejecuta `npm run test:progression` para comprobar una partida, el canje y la persistencia, y `npm run test:controller` al cambiar la navegación.
+
+## Entrega académica y medición
+
+La [guía de entrega y lanzamiento](docs/entrega-y-lanzamiento.md) enlaza las sesiones del curso, la evidencia y las pruebas pendientes de red. F3 muestra métricas del renderer. Ejecuta `npm run test:performance` con el juego servido cuando cambies la instrumentación. Usa `npm run test:balance` para registrar rondas completas en los cuatro modos y cinco arenas antes y después de cambiar el balance.

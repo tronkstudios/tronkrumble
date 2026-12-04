@@ -14,6 +14,7 @@ import { loadFighter, type FighterModel } from './models';
 import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
+import { mountPerformancePanel } from './performance-panel';
 import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { menuScreens, mountProgression, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, type Profile } from './progression';
@@ -102,6 +103,7 @@ async function boot() {
   const screens = Array.from(menu.querySelectorAll<HTMLElement>('[data-screen]'));
   const navigation = Array.from(menu.querySelectorAll<HTMLButtonElement>('#menu-nav [data-open]'));
   const introElement = element('opening');
+  const performancePanel = mountPerformancePanel(element('performance-panel'));
   const volume = element<HTMLInputElement>('volume');
   const shakeToggle = element<HTMLInputElement>('camera-shake');
   const buyFighter = element<HTMLButtonElement>('unlock-fighter');
@@ -329,6 +331,13 @@ async function boot() {
   }
   const active = () => match && match.result === undefined && (network || (!launching && !bindings.open));
   addEventListener('keydown', event => {
+    if (event.code === 'F3') {
+      if (introElement.hidden && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) performancePanel.toggle();
+      }
+      return;
+    }
     if (!event.metaKey && !event.ctrlKey && !event.altKey) setInputDevice('keyboard');
     if (event.code === 'Escape' && active() && !bindings.open && !event.repeat) {
       event.preventDefault();
@@ -810,8 +819,11 @@ async function boot() {
     desired.set(target.x, target.y + distance * sin, target.z + distance * cos);
   }
 
-  function render(dt: number) {
-    if (!match && introElement.hidden && screen !== 'home' && screen !== 'fighters') return;
+  function render(dt: number, now: number) {
+    if (!match && introElement.hidden && screen !== 'home' && screen !== 'fighters') {
+      performancePanel.resetSample();
+      return;
+    }
     const openingShot = opening.showingFighter && models.length > 0;
     const stage = !openingShot && !match && !menu.hidden
       ? screen === 'fighters' ? fighterStage.getBoundingClientRect()
@@ -910,6 +922,7 @@ async function boot() {
     objectiveArt?.update();
     effects.update(dt);
     renderer.render(scene, camera);
+    if (introElement.hidden) performancePanel.recordFrame(now, renderer.info.render);
   }
 
   let last = performance.now();
@@ -935,7 +948,7 @@ async function boot() {
       const paused = match && !network && bindings.open;
       if (!paused && messageTime > 0 && (messageTime -= dt) <= 0) callout.textContent = '';
       opening.update(Math.min(.30, wall));
-      render(paused ? 0 : dt);
+      render(paused ? 0 : dt, now);
     }
     requestAnimationFrame(frame);
   }
@@ -945,7 +958,11 @@ async function boot() {
     renderer.setSize(innerWidth, innerHeight, false);
     if (match) snapCamera = true;
   }
-  document.addEventListener('visibilitychange', () => { last = performance.now(); accumulator = 0; });
+  document.addEventListener('visibilitychange', () => {
+    last = performance.now();
+    accumulator = 0;
+    performancePanel.resetSample();
+  });
   resize();
   addEventListener('resize', resize);
   camera.position.set(.20, 2.57, 7.8);

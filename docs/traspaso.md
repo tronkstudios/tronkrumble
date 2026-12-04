@@ -1,11 +1,12 @@
 # Traspaso de TRONK RUMBLE
 
-El desarrollo continúa desde la rama principal y la etiqueta `v0.6.0`. La versión incluye la intro de Bronko, el crédito original de Tronk Studios, una selección de nueve retratos y dos modos con ocho luchadores. Supervivencia y Refriega se pueden jugar con siete rivales IA. La sala online privada se activa al configurar un proyecto Supabase.
+El corte posterior a `v0.6.0` está en `feat/darsena-ambar`. Incluye los nueve luchadores originales y cuatro modos con cinco arenas cada uno. Las partidas locales reúnen un jugador y siete bots. Se añadieron práctica defensiva, pausa, reinicio y progresión local. La sala privada se activa al configurar un proyecto Supabase. El [plan de entrega y lanzamiento](entrega-y-lanzamiento.md) enlaza los requisitos del curso y la propuesta online y comercial.
 
 ## Comprobar el proyecto
 
 - `npm ci`, `npm test` y `npm run build` instalan, prueban y compilan.
-- Con Vite sirviendo el proyecto, `npm run test:browser` comprueba intro, selección y arranque de los dos modos. `npm run capture` genera capturas de los modelos. `npm run portraits` prepara los retratos WebP y los avatares del HUD directamente desde los PNG maestros.
+- Con Vite sirviendo el proyecto, `npm run test:browser` comprueba intro, selección, HUD de ocho, Supervivencia y Refriega. Con `PLAY_TO_RESULT=1` completa una ronda de Supervivencia. `npm run test:team-modes` comprueba Fútbol y Rey de la Colina. `npm run capture` genera capturas de los modelos y `npm run portraits` exporta los retratos WebP y avatares.
+- `npm run test:training` comprueba los tres ejercicios. `npm run test:performance` verifica el panel F3 en Chromium. `npm run test:balance` simula 40 rondas sin navegador y registra los resultados.
 - `sha256sum -c docs/originales.sha256` comprueba los 25 FBX, GLB y mapas originales. Los GLB animados derivados se regeneran en Blender mediante `npm run bake`.
 
 ## Pendientes para continuar

@@ -17,6 +17,8 @@
     "test:practice": "node scripts/practice.mjs",
     "test:training": "node scripts/training.mjs",
     "test:controller": "node scripts/controller.mjs",
+    "test:balance": "tsx scripts/balance.ts",
+    "test:performance": "node scripts/performance.mjs",
     "test:progression": "node scripts/progression.mjs"
   },
   "dependencies": {
