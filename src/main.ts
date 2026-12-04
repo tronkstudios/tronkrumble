@@ -11,13 +11,14 @@ import { createController, navigateController } from './controller';
 import { setupLobby } from './lobby';
 import { Match, neutral, type MoveInput, type Point } from './match';
 import { loadFighter, type FighterModel } from './models';
+import { founderSkinFor, founderSkins, type FounderSkinId } from './founder-skins';
 import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
 import { mountPerformancePanel } from './performance-panel';
 import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { menuScreens, mountProgression, type MenuScreen } from './menu';
-import { createProfileStore, fighterPrices, type Profile } from './progression';
+import { createProfileStore, fighterPrices, formatRecord, recordKey, type Profile } from './progression';
 import type { DefenseDrill } from './training';
 import { drillNames, mountTrainingHud } from './training-hud';
 import { installFrame, snapshot } from './wire';
@@ -98,6 +99,7 @@ async function boot() {
   let seat = 0;
   let chosen = profile.value.active;
   let viewed = chosen;
+  let viewedSkin: FounderSkinId | undefined;
   let screen: MenuScreen = 'home';
   let rewardedRound: Match | undefined;
   const screens = Array.from(menu.querySelectorAll<HTMLElement>('[data-screen]'));
@@ -107,6 +109,9 @@ async function boot() {
   const volume = element<HTMLInputElement>('volume');
   const shakeToggle = element<HTMLInputElement>('camera-shake');
   const buyFighter = element<HTMLButtonElement>('unlock-fighter');
+  const founderPreview = element<HTMLButtonElement>('founder-preview');
+  const founderTrial = element<HTMLButtonElement>('founder-trial');
+  const founderAngle = element<HTMLInputElement>('founder-angle');
   let mode: ModeId = 'survival';
   const practiceButton = element<HTMLButtonElement>('practice');
   const drillSelect = element<HTMLSelectElement>('training-select');
@@ -153,13 +158,21 @@ async function boot() {
       if (!button.checked) return;
       mode = button.value as ModeId;
       updatePracticeChoice();
+      updateRecordTarget();
     };
   });
   for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
+  function updateRecordTarget() {
+    const target = element('play-record');
+    const ticks = profile.value.records[recordKey(mode, selectedArena)];
+    target.textContent = ticks ? 'Mejor victoria contra la IA · ' + formatRecord(ticks) : '';
+    target.hidden = !ticks;
+  }
   function updateArenaChoice() {
     const info = arenas[selectedArena];
     element('arena-description').textContent = info.description;
     showArena(selectedArena);
+    updateRecordTarget();
   }
   arenaSelect.onchange = () => {
     selectedArena = arenaSelect.value as ArenaId;
@@ -187,6 +200,15 @@ async function boot() {
     buyFighter.textContent = 'Desbloquear · ' + price + ' Fichas';
     element('unlock-message').textContent = save.fichas < price
       ? 'Te faltan ' + (price - save.fichas) + ' Fichas. Gánalas jugando contra la IA.' : 'Disponible con tus Fichas.';
+    const skin = founderSkinFor(viewed);
+    element('founder-fitting').hidden = !skin;
+    element('founder-angle-label').hidden = !viewedSkin;
+    if (skin) {
+      element('founder-name').textContent = founderSkins[skin].name + ' · Pack Fundador';
+      element('founder-description').textContent = founderSkins[skin].description;
+      founderPreview.setAttribute('aria-pressed', String(viewedSkin === skin));
+      founderPreview.textContent = viewedSkin === skin ? 'Ver traje original' : 'Vista previa 3D';
+    }
     const home = element('home-portrait');
     home.dataset.portrait = chosen;
     const icon = home.querySelector('img')!;
@@ -203,7 +225,7 @@ async function boot() {
       if (button.dataset.open === next) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
-    if (next === 'home' && (viewed !== chosen || !previewReady) && introElement.hidden) void preview(chosen);
+    if (next === 'home' && (viewed !== chosen || viewedSkin || !previewReady) && introElement.hidden) void preview(chosen);
     snapCamera = true;
     if (focus) {
       const target = next === 'fighters' ? cards.find(card => card.dataset.fighter === viewed) : navigation.find(button => button.dataset.open === next);
@@ -224,11 +246,29 @@ async function boot() {
     mute.textContent = save.muted ? 'Sonido en silencio' : 'Sonido activo';
     configureAudio(save.volume, save.muted);
     refreshFighters(save);
+    updateRecordTarget();
     refreshStartButtons();
     if (changed && screen === 'home' && !match && !launching && introElement.hidden) void preview(chosen);
   });
   navigation.forEach((button, i) => { button.onclick = () => openScreen(menuScreens[i]); });
   element('change-fighter').onclick = () => openScreen('fighters');
+  founderPreview.onclick = () => { void preview(viewed, viewedSkin ? undefined : founderSkinFor(viewed)); };
+  for (const [skin, entry] of Object.entries(founderSkins)) {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = entry.name;
+    const description = document.createElement('p');
+    description.textContent = entry.description;
+    const view = document.createElement('button');
+    view.className = 'quiet';
+    view.textContent = 'Ver ' + entry.name;
+    view.onclick = () => {
+      openScreen('fighters');
+      void preview(entry.fighter, skin as FounderSkinId);
+    };
+    item.append(name, description, view);
+    element('founder-items').append(item);
+  }
   introElement.addEventListener('introclosed', () => openScreen('home', false));
   buyFighter.onclick = () => { void profile.change({ kind: 'fighter', id: viewed }); };
   volume.oninput = () => {
@@ -242,13 +282,14 @@ async function boot() {
   function showModels(next: FighterModel[]) {
     for (const model of models) {
       scene.remove(model.root, model.skeleton);
-      model.skeleton.dispose();
+      model.dispose();
     }
     models = next;
     for (const model of models) scene.add(model.root, model.skeleton);
   }
   function refreshStartButtons(disabled = launching) {
-    startButton.disabled = disabled || !previewReady || viewed !== chosen;
+    founderPreview.disabled = founderTrial.disabled = disabled || !previewReady;
+    startButton.disabled = disabled || !previewReady || viewed !== chosen || Boolean(viewedSkin);
     practiceButton.disabled = startButton.disabled;
   }
   function blockSelection(disabled: boolean) {
@@ -258,8 +299,10 @@ async function boot() {
     refreshStartButtons(disabled);
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
-  async function preview(id: FighterId) {
+  async function preview(id: FighterId, skin?: FounderSkinId) {
     viewed = id;
+    viewedSkin = skin;
+    founderAngle.value = "0";
     const request = ++loadId;
     previewReady = false;
     fighterPreview.setAttribute('aria-busy', 'true');
@@ -274,8 +317,8 @@ async function boot() {
     element<HTMLMeterElement>('fighter-reach').value = attackSpec('jab', id).reach;
     element<HTMLMeterElement>('fighter-force').value = attackSpec('heavy', id).force;
     try {
-      const model = await loadFighter(id);
-      if (request !== loadId) { model.skeleton.dispose(); return; }
+      const model = await loadFighter(id, skin);
+      if (request !== loadId) { model.dispose(); return; }
       showModels([model]);
       previewReady = true;
       status.textContent = inspection ? id + ' · ' + model.bones + ' huesos' : '';
@@ -456,7 +499,7 @@ async function boot() {
     roomCode = undefined;
   }
   async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby,
-    practice = false, drill?: DefenseDrill) {
+    practice = false, drill?: DefenseDrill, skin?: FounderSkinId) {
     if (launching) return;
     launching = true;
     blockSelection(true);
@@ -465,9 +508,9 @@ async function boot() {
     try {
       const stage = showArena(arena);
       await stage.ready;
-      const loaded = await Promise.all(ids.map(loadFighter));
+      const loaded = await Promise.all(ids.map((id, i) => loadFighter(id, i === 0 && practice ? skin : undefined)));
       const connection = online ? await connectRound(online).catch(error => {
-        loaded.forEach(model => model.skeleton.dispose());
+        loaded.forEach(model => model.dispose());
         throw error;
       }) : undefined;
       disconnect();
@@ -520,7 +563,8 @@ async function boot() {
     const gameMode = practice && (drill || selected !== 'football') ? 'score' : selected;
     const fighter = again && match ? match.fighters[seat].id : chosen;
     const fighters = lineup(fighter).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
-    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined, practice, drill).catch(error => {
+    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined,
+      practice, drill, again && practice ? models[seat]?.skin : undefined).catch(error => {
       console.error(error);
       const message = 'No se pudo cargar la partida. Puedes reintentar.';
       if (again && match && match.result === undefined) {
@@ -530,6 +574,16 @@ async function boot() {
       } else playStatus.textContent = message;
     });
   }
+  founderTrial.onclick = () => {
+    const skin = founderSkinFor(viewed);
+    if (!skin || !previewReady || launching) return;
+    void unlock();
+    void launch(lineup(viewed).slice(0, 2), 'score', selectedArena, undefined, true, undefined, skin)
+      .catch(error => {
+        console.error(error);
+        status.textContent = 'No se pudo cargar la prueba del traje.';
+      });
+  };
   startButton.onclick = () => start();
   practiceButton.onclick = () => start(false, true);
   async function back(online = false) {
@@ -685,16 +739,23 @@ async function boot() {
     element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
       : 'Fin de ' + modes[match.mode].name + '.';
     const reward = element('round-reward');
-    reward.hidden = true;
+    const record = element('round-record');
+    reward.hidden = record.hidden = true;
     if (!disconnected && !network && !match.practice && winner !== undefined && rewardedRound !== match) {
       const round = match;
       rewardedRound = round;
       const won = winner !== null && (round.objective ? teamOf(winner, round.fighters.length) === teamOf(seat, round.fighters.length) : winner === seat);
-      void profile.change({ kind: 'round', won }).then(({ before, after }) => {
+      const key = recordKey(round.mode, round.arena);
+      void profile.change({ kind: 'round', won, record: { key, ticks: round.tick } }).then(({ before, after }) => {
         if (match !== round || finish.hidden) return;
         reward.textContent = '+' + (after.fichas - before.fichas) + ' Fichas' +
           (after.xp > before.xp ? ' · +' + (after.xp - before.xp) + ' XP' : '');
         reward.hidden = false;
+        const best = after.records[key];
+        if (best) {
+          record.textContent = (best !== before.records[key] ? 'Nueva marca personal' : 'Tu mejor victoria') + ' · ' + formatRecord(best);
+          record.hidden = false;
+        }
       });
     }
     again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
@@ -900,7 +961,7 @@ async function boot() {
       if (model) {
         model.root.visible = previewReady && Boolean(stage?.height);
         model.root.position.set(0, 0, 0);
-        model.root.rotation.y = -.23;
+        model.root.rotation.y = -.23 + (model.skin ? T.MathUtils.degToRad(founderAngle.valueAsNumber) : 0);
         model.preview(dt, screen === 'fighters' ? previewClip : 'idle');
         model.skeleton.visible = model.root.visible && screen === 'fighters' && inspection && bones.checked;
       }
@@ -974,7 +1035,7 @@ async function boot() {
   if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, selected: viewed, choice: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
+    ready: previewReady, selected: viewed, choice: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip, skin: m.skin })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
     mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,

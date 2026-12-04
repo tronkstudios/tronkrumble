@@ -68,6 +68,7 @@
             </select>
             <button id="practice" type="button" class="quiet" disabled>Practicar combate</button>
           </div>
+          <p id="play-record" hidden></p>
           <p id="play-status" role="status"></p>
           <p class="controller-hint"><kbd data-pad-key="a">A</kbd> elegir · ←/→ cambia el mapa o ejercicio</p>
         </section>
@@ -92,6 +93,16 @@
               <label>Empuje <meter id="fighter-force" min="0" max="10"></meter></label>
             </div>
           </div>
+          <section class="founder-callout" id="founder-fitting" aria-labelledby="founder-name" hidden>
+            <div><h3 id="founder-name"></h3><p id="founder-description"></p></div>
+            <div class="founder-actions">
+              <button id="founder-preview" type="button" class="quiet" aria-pressed="false">Vista previa 3D</button>
+              <button id="founder-trial" type="button" class="quiet">Probar en práctica</button>
+            </div>
+            <label id="founder-angle-label" hidden>Girar traje
+              <input id="founder-angle" type="range" min="-180" max="180" value="0" step="5">
+            </label>
+          </section>
           <div class="fighter-unlock" id="fighter-unlock" hidden>
             <p id="unlock-message"></p>
             <button type="button" class="action" id="unlock-fighter"></button>
@@ -119,6 +130,11 @@
         <section class="activity-screen shop-screen" data-screen="shop" aria-labelledby="shop-title" hidden>
           <div class="activity-heading"><h2 id="shop-title">Tienda</h2></div>
           <p class="activity-copy">Usa Prismas del pase para equipar marcos en tu ficha y en tu tarjeta de combate.</p>
+          <section class="founder-shop" aria-labelledby="founder-pack-title">
+            <h3 id="founder-pack-title">Pack Fundador</h3>
+            <p>En preparación. Prueba los dos trajes en 3D y llévalos a la arena de práctica.</p>
+            <ul id="founder-items"></ul>
+          </section>
           <ul id="shop-items" class="reward-grid"></ul>
           <p id="shop-message" class="activity-message" role="status"></p>
         </section>
@@ -180,6 +196,7 @@
           <h2 id="result"></h2>
           <p id="reason"></p>
           <p id="round-reward" hidden></p>
+          <p id="round-record" role="status" hidden></p>
           <div class="result-actions">
             <button id="again" class="action" type="button">Revancha <span aria-hidden="true">↗</span></button>
             <button id="back" class="quiet" type="button">Volver al inicio</button>

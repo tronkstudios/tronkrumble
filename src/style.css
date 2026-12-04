@@ -519,3 +519,22 @@ body:is([data-screen=pass], [data-screen=shop], [data-screen=options]) #view can
   #training-hud { top: 162px; bottom: auto; right: 50%; transform: translateX(50%); }
   .practice-picker button { padding-inline: .48rem; }
 }
+
+
+.founder-callout {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .75rem; padding: .8rem clamp(.85rem, 2vw, 1.45rem); background: #192b38;
+  border-top: 1px solid #cba96b6b;
+}
+.founder-callout h3, .founder-shop h3 { margin: 0 0 .25rem; color: #ffda92; }
+.founder-callout p, .founder-shop p { margin: 0; color: #d7dce3; font-size: .9rem; }
+.founder-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.founder-actions button[aria-pressed="true"] { border-color: #ffda92; }
+.founder-shop { margin-block: 1rem 1.25rem; padding: 1rem; border: 1px solid #cba96b7a; background: #192b38; }
+#founder-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; padding: 0; margin: .85rem 0 0; list-style: none; }
+#founder-items li { display: grid; align-content: start; justify-items: start; gap: .4rem; border: 1px solid #d5f1ee36; padding: .75rem; }
+#play-record, #round-record { color: #bdeedc; font-weight: 700; }
+#play-record { margin: .65rem 0 0; font-size: .86rem; }
+
+#founder-angle-label { display: flex; flex: 1 1 100%; gap: .75rem; align-items: center; }
+#founder-angle { min-width: 0; width: min(250px, 60%); accent-color: #ffda92; }

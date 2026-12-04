@@ -3,13 +3,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { BODY_HEIGHT, STEP, type FighterId } from './rules';
 import type { Fighter } from './match';
+import { founderSkins, mountFounderSkin, type FounderSkinId } from './founder-skins';
 
 const loader = new GLTFLoader();
 const base = import.meta.env.BASE_URL + 'models/animated/';
 const cache = new Map<FighterId, ReturnType<GLTFLoader['loadAsync']>>();
 let orientations: Promise<Record<FighterId, number>> | undefined;
 
-export async function loadFighter(id: FighterId) {
+export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
   if (!cache.has(id)) {
     cache.set(id, loader.loadAsync(base + id + '.glb').catch(error => {
       cache.delete(id);
@@ -63,6 +64,8 @@ export async function loadFighter(id: FighterId) {
   skeletonMaterial.depthTest = false;
   skeletonMaterial.transparent = true;
   skeletonMaterial.opacity = .8;
+  const costume = skin && founderSkins[skin].fighter === id ? skin : undefined;
+  const disposeCostume = costume ? mountFounderSkin(root, costume) : undefined;
   let action: T.AnimationAction | undefined;
   let signature = '';
   let previousOffset = -1;
@@ -94,7 +97,13 @@ export async function loadFighter(id: FighterId) {
   }
 
   return {
-    root, skeleton, bones, skinned, clips: [...clips.keys()],
+    root, skeleton, bones, skinned, skin: costume, clips: [...clips.keys()],
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model);
+      skeleton.dispose();
+      disposeCostume?.();
+    },
     get activeClip() { return action?.getClip().name; },
     preview(dt: number, name = 'idle') { animate(name, dt); },
     stage(dt: number, phase: number) { animate('intro', dt, 1, phase); },

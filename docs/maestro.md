@@ -197,3 +197,10 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 - Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
 - Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil, validación del mando en hardware real y revisión del rendimiento en equipos de gama baja.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.
+
+
+## Prototipo de Pack Fundador · 0.6
+
+La tienda y el selector presentan Guardamareas para Bronko y Farol Abisal para Rusty. Las hombreras, brazales y estandarte del primero y el casco con farol, peto y depósitos del segundo son geometría original vinculada al esqueleto en el cliente. Se pueden girar en el selector y probar gratis en práctica, incluso antes de desbloquear al luchador. La prueba no altera atributos, físicas, Fichas ni XP. El prototipo no registra compras ni equipamiento en partidas normales.
+
+Las victorias contra la IA guardan el mejor tiempo personal por modo y arena en el perfil local. La marca aparece al seleccionar la partida y en el resultado, incluso después de una derrota si ya había una victoria registrada. Los récords no cambian las recompensas existentes.

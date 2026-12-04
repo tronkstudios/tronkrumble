@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fighterPrices, frameIds, frames, progress, readProfile, season, totalXp, xpPerTier } from './progression';
+import { fighterPrices, formatRecord, frameIds, frames, progress, readProfile, recordKey, season, totalXp, xpPerTier } from './progression';
 
 test('completed rounds award Fichas and XP and unlock a chosen fighter once', () => {
   const start = readProfile(null);
@@ -59,4 +59,20 @@ test('a malformed save restores valid options and an unlocked fighter', () => {
   assert.equal(save.shake, false);
   assert.deepEqual(save.claimed, []);
   assert.equal(readProfile('{').volume, 75);
+});
+
+test('personal times track only faster wins per mode and arena and validate saved data', () => {
+  const key = recordKey('survival', 'dock');
+  const other = recordKey('score', 'dock');
+  const start = readProfile(null);
+  const round = (state: ReturnType<typeof readProfile>, ticks: number, won: boolean, matchKey = key) =>
+    progress(state, { kind: 'round', won, record: { key: matchKey, ticks } });
+  assert.equal(round(start, 30, false).records[key], undefined);
+  const first = round(start, 3600, true);
+  assert.equal(formatRecord(first.records[key]!), '01:00.00');
+  const slower = round(first, 4200, true);
+  assert.equal(slower.records[key], 3600);
+  const faster = round(round(slower, 1800, true, other), 2000, true);
+  assert.deepEqual(readProfile(JSON.stringify(faster)).records, { [key]: 2000, [other]: 1800 });
+  assert.deepEqual(readProfile(JSON.stringify({ records: { [key]: -2, bogus: 30 } })).records, {});
 });
