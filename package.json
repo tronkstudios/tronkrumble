@@ -6,12 +6,20 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "tsx --test src/rules.test.ts src/match.test.ts src/wire.test.ts",
+    "test": "tsx --test src/rules.test.ts src/match.test.ts src/wire.test.ts src/progression.test.ts",
     "capture": "node scripts/capture.mjs",
     "test:browser": "node scripts/opening.mjs && node scripts/survival.mjs",
     "bake": "blender -b --python-exit-code 1 -P scripts/animate.py",
     "preview": "vite preview",
-    "portraits": "node scripts/portraits.mjs"
+    "portraits": "node scripts/portraits.mjs",
+    "test:arenas": "node scripts/arenas.mjs",
+    "test:team-modes": "node scripts/team-modes.mjs",
+    "test:practice": "node scripts/practice.mjs",
+    "test:training": "node scripts/training.mjs",
+    "test:controller": "node scripts/controller.mjs",
+    "test:balance": "tsx scripts/balance.ts",
+    "test:performance": "node scripts/performance.mjs",
+    "test:progression": "node scripts/progression.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",

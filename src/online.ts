@@ -1,3 +1,4 @@
+import { arenas, type ArenaId } from './arenas';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { modes, PARTY_SIZE, roster, type FighterId, type ModeId } from './rules';
 import { neutral, type MoveInput } from './match';
@@ -7,7 +8,7 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 export const onlineConfigured = Boolean(url && key);
 export type Lobby = {
-  code: string; mode: ModeId; phase: 'waiting' | 'playing' | 'closed';
+  code: string; mode: ModeId; arena: ArenaId; phase: 'waiting' | 'playing' | 'closed';
   you: number; players: { slot: number; fighter: FighterId }[];
 };
 let client: Promise<SupabaseClient> | undefined;
@@ -64,7 +65,7 @@ export async function room(action: 'create_room' | 'join_room' | 'lobby' | 'star
   if (error) throw Error(error.message);
   if (action === 'leave_room') return;
   const state = data as Lobby | null;
-  if (!state || !/^[A-F0-9]{7}$/.test(state.code) || !Object.hasOwn(modes, state.mode)
+  if (!state || !/^[A-F0-9]{7}$/.test(state.code) || !Object.hasOwn(modes, state.mode) || !Object.hasOwn(arenas, state.arena)
     || !['waiting', 'playing', 'closed'].includes(state.phase)
     || !Array.isArray(state.players) || state.players.length > PARTY_SIZE
     || state.players.some(p => !roster.includes(p.fighter) || !Number.isInteger(p.slot) || p.slot < 0 || p.slot >= PARTY_SIZE)

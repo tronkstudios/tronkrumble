@@ -1,30 +1,7 @@
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARENA_SCALE } from './rules';
 
-const sceneFile = import.meta.env.BASE_URL + 'arenas/darsena-ambar.glb';
-
-export type ArenaScenery = {
-  root: T.Group;
-  update(dt: number): void;
-  ready?: Promise<void>;
-};
-
-export function disposeScenery(root: T.Object3D) {
-  root.removeFromParent();
-  const materials = new Set<T.Material>();
-  const textures = new Set<T.Texture>();
-  root.traverse(object => {
-    if (!(object instanceof T.Mesh) && !(object instanceof T.Points)) return;
-    object.geometry.dispose();
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
-  });
-  for (const material of materials) {
-    for (const value of Object.values(material)) if (value instanceof T.Texture) textures.add(value);
-    material.dispose();
-  }
-  for (const texture of textures) texture.dispose();
-}
+import { loadArenaArt, type ArenaScenery } from './scenery';
 
 export function createDock(scene: T.Scene): ArenaScenery {
   const root = new T.Group();
@@ -108,18 +85,6 @@ export function createDock(scene: T.Scene): ArenaScenery {
     root.add(lamp);
   }
 
-  const ready = new GLTFLoader().loadAsync(sceneFile).then(asset => {
-    if (!root.parent) {
-      disposeScenery(asset.scene);
-      return;
-    }
-    asset.scene.traverse(object => {
-      if (!(object instanceof T.Mesh)) return;
-      object.castShadow = true;
-      object.receiveShadow = true;
-      if (object.material instanceof T.MeshStandardMaterial) object.material.side = T.DoubleSide;
-    });
-    root.add(asset.scene);
-  });
+  const ready = loadArenaArt(root, 'darsena-ambar');
   return { root, update: (dt: number) => { water.uniforms.time.value += dt; }, ready };
 }

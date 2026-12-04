@@ -1,10 +1,76 @@
 # TRONK RUMBLE · Documento maestro
 
-## En desarrollo · Dársena de Ámbar
+## Resumen personal de Supervivencia · 4 de diciembre de 2026
+
+El resultado local muestra puesto, eliminaciones y tiempo en pie. Las eliminaciones simultáneas comparten posición. Tras una caída sale un consejo para luchar cerca del borde. Tras un KO, el jugador puede ir a practicar bloqueo con el mismo luchador y arena. Las dos skins de textura del Pack Fundador se retiraron. Consulta [la investigación y la prueba de disfrute y revancha](disfrute-y-revancha.md).
+
+Pasaron la compilación, 46 pruebas y la captura general. Chromium completó una ronda de Supervivencia en Dársena de Ámbar, comprobó el resultado a 390 píxeles y la revancha con los mismos ajustes. Se probó también el acceso a práctica tras un KO en Caldera. Los perfiles anteriores conservan sus saldos y marcos. Los hashes de los 25 archivos originales siguen verificados.
+
+## Entrega académica y preparación online · 4 de diciembre de 2026
+
+El [plan de entrega y lanzamiento](entrega-y-lanzamiento.md) cruza las ocho sesiones de Aula en la Nube con las pruebas del repositorio. Registra el alcance de clase, la prueba con ocho cuentas pendiente y la propuesta de salas privadas con anfitrión. La venta se plantea como DLC cosmético con propiedad ligada a Steam. El inventario y los desbloqueos existentes se guardan en local. [Créditos de los activos](../CREDITOS.md).
+
+F3 abre el panel de FPS, llamadas de dibujo y triángulos. La medición toma datos de Three.js y deja que las reglas sigan a 60 Hz. `npm run test:balance` completó 40 rondas de ocho bots en las cinco arenas y los cuatro modos. Las diez rondas de Supervivencia duraron entre 13,65 y 17,55 segundos. Dos de los diez partidos de Fútbol llegaron al límite de tiempo. Se registran como referencia para las pruebas humanas.
+
+Pasaron la compilación, las 44 pruebas automatizadas y Playwright. La prueba de F3 comprueba el panel en el selector, en combate con ocho, en el HUD de 390 píxeles y en entrenamiento defensivo. Los FPS capturados proceden del renderizado por software de Chromium.
+
+## Auditoría de jugabilidad · 2 de diciembre de 2026
+
+La práctica local permite ensayar combate contra un rival pasivo o rematar en Fútbol, con reinicio mediante R. El HUD muestra resistencia y reduce los avisos y la sacudida de impactos lejanos. Las entradas humanas se retienen siete pasos durante la recuperación. Consulta la [comparativa y las prioridades de mejora](auditoria-jugabilidad.md).
+
+## Entrenamiento defensivo y pausa · 3 de diciembre de 2026
+
+Inicio permite elegir ejercicios de bloqueo, parry o esquiva en cualquiera de las cinco arenas. El rival alterna golpes rápidos y fuertes con distintos tiempos de aviso. Un anillo bajo el rival, la barra del ejercicio y una señal sonora marcan el momento de defenderse. El marcador distingue aciertos e intentos. El ejercicio identifica entradas tempranas o tardías y devuelve a ambos luchadores a la situación inicial entre ataques. Las ventanas de parry y esquiva se comparten con el combate de partida.
+
+El menú de pausa de la versión con pase de batalla permite reanudar, reiniciar o salir de las partidas locales. El reinicio conserva luchador, modo, arena y ejercicio. Las sesiones online mantienen la simulación activa cuando se consultan los controles. Las partidas muestran las teclas en el diálogo de controles y los ejercicios de práctica incluyen sus indicaciones en pantalla.
+
+Pasaron las 44 pruebas de simulación y la compilación. En Chromium se comprobaron los tres ejercicios, la pausa, la reanudación, el reinicio, la navegación con mando y una partida completa de Supervivencia en Dársena de Ámbar. Se regeneraron las capturas y se comprobaron los hashes de los 25 archivos originales.
+
+## Fútbol y Rey de la Colina
+
+Los dos modos por equipos tienen cuatro luchadores por lado y se juegan en las cinco arenas. Ambos admiten reapariciones y una ronda de hasta 150 segundos. La victoria al final del tiempo favorece al equipo con mayor puntuación y el empate se conserva cuando ambos puntúan igual.
+
+- Fútbol usa un balón dinámico de Rapier y porterías físicas. Los golpes básicos y fuertes producen remates distintos. Cuenta el cruce completo por debajo del larguero y entre los postes. El primer equipo en marcar tres goles gana. Los goles reinician el saque y el balón vuelve al centro cuando cae del escenario.
+- Rey de la Colina premia la superioridad dentro de la zona. La puntuación se detiene si hay el mismo número de luchadores de ambos equipos. Gana el primer equipo que acumula 25 segundos de control. En el Observatorio, el centro jugable se desplaza a un tramo del anillo con salidas equidistantes.
+
+El marcador y los anillos distinguen a Azul y Ámbar. Los bots de Fútbol se reparten entre el balón, el apoyo y la defensa. La migración `202612020002_team_modes.sql` añade ambos modos a las salas, y la prueba local verifica la creación y el inicio con ocho plazas. La validación con Supabase alojado y cuentas reales sigue pendiente.
+
+Las pruebas de simulación ejecutan ambos objetivos hasta el resultado en los cinco mapas. `npm run test:team-modes` abre ambos modos en Chromium y comprueba la puntuación y la salida al menú. Con `PLAY_TO_RESULT=1` también comprueba quién gana.
+
+## En desarrollo · Cinco arenas para ocho luchadores
+
+| Arena | Planta y ambientación |
+| --- | --- |
+| La Turbina | Disco de 27,2 unidades con borde abierto y maquinaria industrial |
+| Dársena de Ámbar | Dos muelles de madera de aproximadamente 30 × 17 unidades con un puente central |
+| Caldera del Sol | Forja volcánica de 32 × 20 unidades con hornos de reverbero y lava animada |
+| Mercado del Vendaval | Azotea de 31 × 22 unidades con terrazas biseladas, toldos, azulejos y banderines |
+| Observatorio del Eclipse | Anillo de 29 unidades con caída central, cartas estelares, telescopios y una esfera armilar |
+
+Las cinco arenas originales están disponibles en Supervivencia y Refriega contra siete bots. Las tres últimas se modelaron en Blender. Los archivos editables viven en `art/arenas` y los GLB agrupan las mallas por material. Blender y Rapier comparten las plantas definidas en `src/arenas.ts`, con ocho salidas por mapa. La IA bordea el hueco del Observatorio. La migración `202612020001_room_arena.sql` conserva la arena elegida por el anfitrión y la comunica a las ocho plazas. La conexión al Supabase alojado sigue pendiente.
+
+Para regenerar las tres últimas arenas, ejecuta desde la raíz:
+
+```sh
+npx tsx scripts/arena-layouts.ts > /tmp/rumble-arena-layouts.json
+blender -b --python-exit-code 1 -P scripts/arena-art.py -- /tmp/rumble-arena-layouts.json
+```
+
+Las 17 pruebas de Rapier y del protocolo pasan, incluidas partidas completas de los dos modos en cada mapa. La prueba del Observatorio verifica el paso entre sectores, el desvío de la IA y la eliminación por el hueco. `npm run test:arenas` abre las tres escenas nuevas con ocho luchadores en Chromium. Una prueba PostgreSQL local verificó los cinco identificadores, ocho plazas por sala, la autorización del anfitrión y el valor de las salas antiguas.
+
+### Auditoría de los dos modos
+
+La cámara encuadra a los luchadores en escritorio y sigue más de cerca al jugador en ventanas verticales. La comprobación de suelo combina altura, planta de la arena y contacto de Rapier. Esto cierra los saltos desde dentro de la plataforma y desde falsos contactos fuera de los bordes. Los bots que siguen en el escenario dejan de perseguir rivales que ya han caído por debajo.
+
+En Refriega, la reaparición se muestra directamente en una posición válida del mapa. El anillo azul y el HUD indican los 40 pasos de protección, que terminan si el jugador empieza a atacar. La sala replica ese estado. Desde Controles se puede salir de una partida y elegir otro mapa o modo. La simulación recupera hasta 250 ms de pasos entre fotogramas para reducir la ralentización cuando baja la tasa de renderizado.
+
+La auditoría cubre las diez combinaciones en Chromium, con ocho plazas, vista horizontal, vista vertical y regreso al menú. Pasaron 24 pruebas automáticas y 80 simulaciones completas con distintas alineaciones y entradas. Los modelos originales pasaron la comprobación SHA-256.
+
+## Dársena de Ámbar
 
 Dársena de Ámbar es una arena nocturna con dos muelles anchos y un puente central más estrecho. El borde abierto permite expulsiones hacia el agua. La escena se modeló en Blender con una cubierta de madera texturizada, grúas arriostradas, faroles, barcazas y una costa rocosa. El juego carga la escena como un GLB agrupado por materiales y dibuja el agua en Three.js.
 
-Ambas arenas crecieron un 60 % en sus dimensiones horizontales. La Dársena ocupa aproximadamente 30 × 17 unidades y La Turbina tiene 27,2 unidades de diámetro. El selector muestra el mapa en 3D antes de la partida. La cámara encuadra el grupo de luchadores desde el primer fotograma de la ronda. Dársena y La Turbina están disponibles en Supervivencia y Refriega contra siete bots. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`. La selección online requiere propagar la arena en la sala de Supabase.
+Las dimensiones horizontales de Dársena y La Turbina aumentaron un 60 % en este corte. El selector muestra el mapa en 3D antes de la partida y la cámara encuadra el grupo desde el primer fotograma de la ronda. La Dársena usa tres colisionadores con las mismas dimensiones que su plataforma visual. Sus ocho posiciones iniciales y las rutas de la IA se definen en `src/arenas.ts`.
 
 Bur apoya ambos pies al estar quieto. Sus ataques básicos y fuertes son patadas con recuperación. Los nueve luchadores tienen ciclos distintos de caminar y correr. Mantener Mayús con dirección activa la carrera. La cadencia de la animación responde a la velocidad en la simulación.
 
@@ -93,6 +159,38 @@ La guardia reduce el empuje y consume resistencia. Un golpe que supera la resist
 - Se revisaron las capturas del plantel con mallas y esqueletos superpuestos en movimiento. El salto produjo una señal Web Audio finita en renderizado offline. La evaluación de la mezcla con altavoces o auriculares sigue pendiente.
 - Se comprobó el manifiesto SHA-256 de los 25 archivos originales.
 
+## Mando y primera partida · 3 de diciembre de 2026
+
+El juego usa el esquema estándar de la Gamepad API. La cruceta y el stick recorren los menús, y el botón principal confirma el luchador, modo y partida. El stick aplica una zona muerta radial y conserva la intensidad de marcha. El movimiento diagonal del teclado conserva el límite anterior. Los avisos muestran los botones del mando activo y el diálogo Controles se abre con Menú, Options o Esc. Si el mando activo se desconecta durante una partida local, se abre el diálogo y la simulación se pausa.
+
+La configuración permite iniciar la intro, saltarla, elegir arena, practicar, jugar contra siete bots y accionar la revancha. Las salas online comparten el esquema de juego. Quedan por validar la entrada de texto nativa para códigos de sala, el uso físico del mando en Windows y Steam Deck y su comportamiento en el paquete de Steam. La guía oficial de compatibilidad explica los requisitos de navegación, iconos y teclado en pantalla. [Documentación de Steamworks](https://partner.steamgames.com/doc/steamhardware/compat)
+
+Pasaron 36 pruebas unitarias, la compilación de producción y la prueba de navegador de teclado, intro y HUD. Chromium comprobó la navegación por luchador, modo y arena, la práctica, el combate, la desconexión y una ronda completa de Supervivencia con revancha usando un mando estándar simulado. Se verificaron los SHA-256 de los 25 archivos originales.
+
+## Nuevo selector de luchadores · 3 de diciembre de 2026
+
+El selector reúne los nueve retratos, una vista en vivo del modelo original y los ajustes de partida. La ficha muestra el estilo, la velocidad, el alcance del golpe básico y el empuje del ataque fuerte a partir de las reglas de combate. La cámara encuadra al luchador dentro de su ficha según el tamaño de pantalla. La cuadrícula pasa a una columna en móviles. Los mandos saltan al modo activo al entrar desde el plantel y al luchador seleccionado al regresar.
+
+La interfaz usa azul tinta y turquesa, con acentos por luchador y por modo. La vista previa ilumina el modelo con una luz fría de relleno. La referencia de Brawl Stars fue la lectura rápida del plantel y la vista de preparación en 3D. [Notas de Supercell](https://supercell.com/brawlstars/en/blog/game-updates/release-notes-november-2026/)
+
+Se verificaron los nueve retratos, la selección de arena y luchador, el inicio de una ronda de ocho, la práctica con mando y el diseño de 1440 y 390 píxeles. Los SHA-256 de los 25 archivos originales coinciden con el manifiesto.
+
+## Contactos en las poses de los luchadores · 3 de diciembre de 2026
+
+La dirección de los brazos se calcula a partir de los hombros del rig. En Bur, el giro entre hombros y pelvis colocaba el puño izquierdo dentro del pecho. Se ajustaron también la separación de codos, la guardia, los brazos durante la marcha y la trayectoria de recuperación de los golpes donde la forma de cada modelo lo requería.
+
+El validador de Blender `scripts/check-poses.py` analiza los GLB exportados en sus fotogramas e interpolaciones intermedias. Comprueba contactos entre manos, antebrazos, torso y cabeza a partir de las zonas de malla controladas principalmente por esos huesos. Se conservaron la geometría, los pesos, las texturas y las matrices de enlace de los nueve modelos.
+
+La revisión final cubrió 6.345 poses de 109 clips en los nueve luchadores y no encontró intersecciones entre las zonas comprobadas. La prueba de Bur confirmó el apoyo de ambos pies en reposo, el ciclo de marcha y carrera y la recuperación tras las dos patadas. Pasaron la compilación, 36 pruebas automatizadas y la revisión de Chromium.
+
+## Menús y progresión local · 3 de diciembre de 2026
+
+Inicio concentra el modo, la arena y las acciones para jugar contra la IA, practicar o acceder a una sala online. Luchadores permite inspeccionar y seleccionar, con Bronko, Pico y Bur disponibles al inicio. Opciones guarda volumen, silencio y las sacudidas de cámara. La paleta combina ciruela, coral y cobre con menta, azul y violeta.
+
+La primera temporada, Dársena de Ámbar, tiene ocho niveles de 100 XP. Cada ronda completada contra la IA otorga 45 Fichas y 100 XP, o 65 Fichas y 150 XP si se gana. Las Fichas desbloquean luchadores. Las recompensas reclamadas del pase dan Fichas, Prismas o el marco Eclipse de Ámbar. Los Prismas compran marcos, que se reflejan en la selección y en la tarjeta de vida del jugador. La progresión y las opciones se guardan en el navegador. La vinculación con cuentas de Steam y la concesión autoritativa de recompensas online requieren un servicio de partida conectado a Supabase.
+
+Playwright completó una ronda de ocho, reclamó el primer nivel, equipó Cobre vivo, desbloqueó a Rusty y recuperó el perfil tras recargar. También se verificaron Intro, selección, HUD, menús en escritorio y móvil, y los 25 archivos originales con SHA-256. Pasaron 41 pruebas y la compilación de producción.
+
 ## Distribución en Steam
 
 La compilación de Vite sirve como base común para Steam y navegador. Menús, intro, modelos, fuentes y sonidos de Supervivencia se sirven desde la propia compilación. El paquete de Steam necesitará un anfitrión de escritorio con WebGL 2 y un ejecutable que inicie el juego. La selección del anfitrión, la integración de Steamworks y el envío a SteamPipe quedan pendientes.
@@ -103,6 +201,5 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 
 - Conexión al proyecto Supabase alojado, prueba de Steam con cuentas reales, perfiles visibles, progresión y desbloqueos validados por un servidor de partida.
 - Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
-- Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil y de mando, y revisión del rendimiento en equipos de gama baja.
-- Tres arenas más por cada modo vigente y selección de mapas sincronizada en las salas online. La Turbina y Dársena de Ámbar comparten ambos modos contra la IA. Los tres escenarios provisionales quedan documentados como prototipos históricos.
+- Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil, validación del mando en hardware real y revisión del rendimiento en equipos de gama baja.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.

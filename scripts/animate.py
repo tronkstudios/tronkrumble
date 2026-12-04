@@ -98,6 +98,9 @@ def bake(name, profile):
 
     hip = bones["hip"]
     local_forward, local_up, local_left = (axis.inverted() @ v for v in (forward, up, left))
+    shoulders = bones["Larm"].bone.head_local - bones["Rarm"].bone.head_local
+    arm_left = (shoulders - local_up * shoulders.dot(local_up)).normalized()
+    arm_forward = arm_left.cross(local_up)
     leg = sum((bones[side+"thigh"].bone.head_local - bones[side+"foot"].bone.head_local).length
               for side in ("L", "R")) / 2
     inverse_axes = {key: (axis @ bone.bone.matrix_local.to_quaternion()).inverted()
@@ -221,6 +224,9 @@ def bake(name, profile):
             angles["hip"] = [.06 * hit, 0, sign * (.26 * hit - .35 * windup)]
             angles["chest"] = [.13 + .18 * hit, -sign * .12 * hit, sign * (.53 * hit - .42 * windup)]
             angles["head"] = [-.05 - .17 * hit, 0, -sign * (.51 * hit - .42 * windup)]
+            if name == "rusty":
+                angles["chest"][2] *= .61
+                angles["head"][2] *= .61
             if style == "kick" and kind != "intro":
                 lead_ankle, _, _ = ankles[lead]
                 extension = (1.02 if heavy else .84) * hit
@@ -239,29 +245,29 @@ def bake(name, profile):
         return angles, Vector((shift, drop, sway)), ankles
 
     def arm_target(kind, t, side):
-        front, down, lateral = .50, -.53, .225
+        front, down, lateral = .64, -.64, .40
         if side == lead:
-            front += .075
-            down += .075
+            front += .06
+            down += .06
         if kind in ("walk", "run"):
             running = kind == "run"
             phase = (t + (0 if side == "L" else .5)) % 1
             front = (.28 if running else .14) - (.42 if running else .23) * math.cos(math.tau * phase)
             down = (-.56 if running else -.79) - .07 * math.sin(math.tau * phase)
-            lateral = .19
+            lateral = .45
         elif kind == "jump":
             bent = envelope(t, .35, .59, 1)
             front += (.23 if side == lead else -.24) * bent
-            down += .39 * bent
+            down += .31 * bent
             lateral += .14 * bent
         elif kind in ("block", "parry"):
             strength = 1 if kind == "block" else envelope(t, .21, .29, .92)
-            front += .21 * strength
-            down += .53 * strength
-            lateral -= .24 * strength
+            front += .18 * strength
+            down += .36 * strength
+            lateral -= .08 * strength
             if kind == "parry" and side == lead:
-                front += .06 * strength
-                lateral -= .35 * strength
+                front += .09 * strength
+                lateral -= .10 * strength
         elif kind == "land":
             load = envelope(t, .22, .31, .87)
             lateral += .39 * load
@@ -271,6 +277,10 @@ def bake(name, profile):
             front -= .47 * load
             down += .28 * load
             lateral += .48 * load
+            if name == "burgor" and side == "R" and kind == "dodge":
+                down -= .24 * load
+            if name == "wartis" and side == "L" and kind == "ko":
+                lateral += .13
         elif kind in ("jab", "heavy", "intro"):
             impact = .41 if kind == "jab" else .44
             chamber = envelope(t, impact - .17, impact - .13, impact)
@@ -281,19 +291,39 @@ def bake(name, profile):
                 front -= .28 * hit
             elif side == lead or (style == "double" and kind == "heavy"):
                 front += (.42 * hit - .43 * chamber) * reach
-                down += .43 * hit + .13 * chamber
-                lateral += .12 * chamber - .27 * hit
+                down += .33 * hit + .13 * chamber
+                lateral += .12 * chamber - .12 * hit
                 if kind == "intro":
-                    down += .13 * hit
+                    down += .03 * hit
                     front += .17 * hit
                 elif style == "overhead" and kind == "heavy":
                     down += .99 * chamber - .14 * hit
                 elif style in ("hook", "sweep", "elbow"):
-                    lateral -= (.44 if style == "elbow" else .30) * hit
+                    lateral -= (.11 if style == "elbow" else .08) * hit
                     front -= (.48 if style == "elbow" else .26) * hit
+                if name in ("burgor", "krakx"):
+                    lateral += .26 * hit
+                if name == "rexx":
+                    lateral += .18 * hit
+                if name == "rusty":
+                    lateral += .58 * hit
+                    front += .14 * hit
+                    down -= .15 * hit
             else:
-                down += .40 * hit
-                lateral -= .21 * hit
+                down += .24 * hit
+                lateral += .12 * hit
+        # Pad the target from each shoulder for the asymmetry and proportions of the skin.
+        if name == "bur" and side == "L":
+            front += .06
+            lateral += .12
+        if name == "pico":
+            down -= .18
+            lateral += .19
+        if name == "krakx" and side == "L":
+            front += .10
+            lateral += .12
+        if name == "rusty" and side == "L":
+            front += .08
         return front, down, lateral
 
     def chain_pose(first, mid, last, goal, bend, final_orientation=None):
@@ -344,9 +374,12 @@ def bake(name, profile):
         upper, fore, hand = (bones[side+k] for k in ("arm", "fore", "hand"))
         direction = 1 if side == "L" else -1
         front, down, lateral = arm_target(kind, t, side)
-        outward = local_left * direction
-        bend = outward * (.88 if style == "elbow" and side == lead else .50) - local_up * .83 - local_forward * .21
-        goal = local_forward * front + local_up * down + outward * lateral
+        outward = arm_left * direction
+        elbow_space = .65
+        if side == lead:
+            elbow_space = {"krakx": .88, "rusty": 1.15}.get(name, elbow_space)
+        bend = outward * elbow_space - local_up * .83 - arm_forward * .21
+        goal = arm_forward * front + local_up * down + outward * lateral
         # The pole gives the elbow its silhouette. Keep a small roll from the underlying pose.
         upper.rotation_quaternion = Quaternion(inverse_axes[side+"arm"] @ forward, direction * -.09)
         fore.rotation_quaternion = Quaternion()

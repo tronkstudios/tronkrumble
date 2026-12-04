@@ -53,7 +53,8 @@ export function createOpening(disabled: boolean, reduced: boolean) {
     game.inert = false;
     game.classList.remove('intro-active');
     removeEventListener('resize', resize);
-    document.querySelector<HTMLButtonElement>('.fighter-card[aria-pressed=true]')?.focus({ preventScroll: true });
+    intro.dispatchEvent(new Event('introclosed'));
+    document.querySelector<HTMLButtonElement>('#menu-nav [aria-current=page]')?.focus({ preventScroll: true });
   }
   function play() {
     if (closed || elapsed >= 0) return;

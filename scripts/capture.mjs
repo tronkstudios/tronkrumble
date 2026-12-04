@@ -10,10 +10,17 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1120, height: 800 } });
+  page.setDefaultTimeout(75000);
   page.on('pageerror', error => console.error(error));
   await page.goto(base + '/?inspect');
   await page.waitForFunction(() => window.rumbleInspect?.().ready, undefined, { timeout: 60000 });
   await page.screenshot({path: output + '/menu.png'});
+  for (const screen of ['pass', 'shop', 'options']) {
+    await page.locator('[data-open="' + screen + '"]').click();
+    await page.screenshot({path: output + '/' + screen + '.png'});
+  }
+  await page.locator('[data-open=fighters]').click();
+  await page.screenshot({path: output + '/fighters.png'});
   await page.locator('#bones').check();
   await page.locator('#clip').selectOption('heavy');
   for (const id of ['bronko', 'pico', 'rusty', 'bur', 'rexx', 'krakx', 'wartis', 'burgor', 'lornton']) {
@@ -30,6 +37,7 @@ try {
     await page.waitForFunction(name => window.rumbleInspect()?.models[0]?.activeClip === name, clip);
     await page.screenshot({path: output + '/bur-' + clip + '.png'});
   }
+  await page.locator('[data-open=home]').click();
   await page.locator('#arena-select').selectOption('dock');
   await page.locator('#start').click();
   await page.waitForFunction(() => window.rumbleInspect()?.fighters?.length === 8 && window.rumbleInspect().arena === 'dock');

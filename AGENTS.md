@@ -24,9 +24,37 @@ Consulta [el traspaso técnico](docs/traspaso.md) antes de continuar con Supabas
 
 ## Dársena de Ámbar
 
-La segunda arena comparte los modos de ocho luchadores contra la IA. Las dimensiones de su suelo y sus posiciones iniciales viven en `src/arenas.ts`. Las pruebas cubren el paso entre plataformas, la caída a un lado del puente y las dos reglas de victoria en ambas arenas. Para abrir el mapa en salas online, sincroniza el identificador de arena en Supabase antes de permitir que el anfitrión lo seleccione.
+Las cinco arenas comparten los cuatro modos de ocho luchadores. Actualiza `src/arenas.ts` al cambiar la planta o una salida y revisa los objetivos definidos en `src/objectives.ts`. Caldera, Mercado y Observatorio exportan su escena en Blender con esa misma planta. Ejecuta `npm run test:arenas` para comprobar los GLB y `npm run test:team-modes` para comprobar Fútbol y Rey de la Colina. Mantén sincronizados los identificadores de modos y mapas con Supabase.
+
+La prueba de arenas recorre las diez combinaciones y sale al menú desde Controles entre partidas. Conserva la comprobación de planta, altura y contacto para los saltos. En Refriega, la protección de reaparición se cancela al iniciar un ataque.
 
 
 La ambientación editable de Dársena está en `art/arenas/darsena-ambar-arte.blend`. Regenera el GLB tras cambiar el arte y comprueba su encuadre con ocho luchadores. Al retocar la postura de Bur, verifica las suelas deformadas del GLB durante reposo, marcha, carrera y recuperación de sus patadas.
 
 Los retratos del selector y de las barras se exportan desde las ilustraciones 2D de `art/portraits` con `npm run portraits`. Conserva la tarjeta propia separada de las siete rivales y verifica la legibilidad de ambas en escritorio y formato estrecho. El menú prescinde de subtítulos promocionales.
+
+La práctica es una sesión local independiente del lobby. Comprueba el reinicio, la resistencia y los remates con `npm run test:practice`. Conserva la duración de la retención de acciones en pasos de simulación. Ejecuta `npm run test:training` para comprobar los aciertos y errores de defensa con Playwright. Conserva las ventanas de defensa en `src/rules.ts` y la lógica de los ejercicios aislada de la red.
+
+## Controles de mando
+
+La Gamepad API usa el esquema estándar. Conserva la dirección del teclado, la intensidad analógica del stick y la pausa offline si se desconecta el mando activo. Ejecuta `npm run test:controller` cuando cambies la entrada o la navegación. Activa `PLAY_TO_RESULT=1` para incluir una ronda completa de Supervivencia y la revancha.
+
+
+La vista previa de selección usa el modelo original y se encuadra dentro de `#fighter-stage`. Al cambiar su distribución, comprueba los nueve retratos, el encuadre del modelo y el salto de foco entre plantel y opciones con mando.
+
+## Comprobación de poses
+
+Después de hornear, ejecuta `blender -b --python-exit-code 1 -P scripts/check-poses.py` para comprobar contactos en los GLB. Puedes añadir `-- bur` u otros identificadores para repetir la comprobación de unos luchadores concretos. Al revisar brazos, utiliza la orientación de los hombros del rig y comprueba la recuperación de los golpes.
+
+
+## Menús y progreso local
+
+`src/progression.ts` contiene las reglas de monedas, pase y desbloqueos. Mantén las Fichas ligadas a partidas y los Prismas a cosméticos. Ejecuta `npm run test:progression` para comprobar una partida, el canje y la persistencia, y `npm run test:controller` al cambiar la navegación.
+
+## Entrega académica y medición
+
+La [guía de entrega y lanzamiento](docs/entrega-y-lanzamiento.md) enlaza las sesiones del curso, la evidencia y las pruebas pendientes de red. F3 muestra métricas del renderer. Ejecuta `npm run test:performance` con el juego servido cuando cambies la instrumentación. Usa `npm run test:balance` para registrar rondas completas en los cuatro modos y cinco arenas antes y después de cambiar el balance.
+
+## Resultado y cosméticos
+
+`src/round-review.ts` calcula el resumen de Supervivencia local a partir de las eliminaciones de la ronda. Activa `PLAY_TO_RESULT=1` al probar cambios del resultado o la revancha. Consulta [las hipótesis de disfrute y el plan de pruebas](docs/disfrute-y-revancha.md). Los próximos aspectos del Pack Fundador deben incorporar vestuario con piezas propias y conservar la lectura de las acciones.

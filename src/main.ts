@@ -2,30 +2,44 @@ import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createArena } from './arena';
 import { arenas, type ArenaId } from './arenas';
-import { createDock, disposeScenery, type ArenaScenery } from './dock';
-import { sound, toggleMute, unlock } from './audio';
+import { createDock } from './dock';
+import { createArenaWorld } from './arena-worlds';
+import { disposeScenery, type ArenaScenery } from './scenery';
+import { configureAudio, sound, unlock } from './audio';
 import { createEffects } from './effects';
+import { createController, navigateController } from './controller';
 import { setupLobby } from './lobby';
-import { Match, type MoveInput, type Point } from './match';
+import { Match, neutral, type MoveInput, type Point } from './match';
 import { loadFighter, type FighterModel } from './models';
+import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
-import { modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, type FighterId, type ModeId } from './rules';
+import { mountPerformancePanel } from './performance-panel';
+import { reviewSurvival } from './round-review';
+import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
+import { menuScreens, mountProgression, type MenuScreen } from './menu';
+import { createProfileStore, fighterPrices, type Profile } from './progression';
+import type { DefenseDrill } from './training';
+import { drillNames, mountTrainingHud } from './training-hud';
 import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
 const menu = element('menu'), hud = element('hud'), finish = element('finish'), help = element('help');
-const status = element('status'), startButton = element<HTMLButtonElement>('start');
-const onlineButton = element<HTMLButtonElement>('online'), startLabel = element('start-label');
-const bindings = element<HTMLDialogElement>('bindings'), arenaCard = element('arena-card');
+const status = element('status'), playStatus = element('play-status'), startButton = element<HTMLButtonElement>('start');
+const onlineButton = element<HTMLButtonElement>('online');
+const bindings = element<HTMLDialogElement>('bindings');
+const fighterPreview = element('fighter-preview'), fighterStage = element('fighter-stage');
 const arenaSelect = element<HTMLSelectElement>('arena-select');
 const inspection = new URLSearchParams(location.search).has('inspect');
 const bones = element<HTMLInputElement>('bones'), clip = element<HTMLSelectElement>('clip');
 const mute = element<HTMLButtonElement>('mute'), again = element<HTMLButtonElement>('again');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const profile = createProfileStore(reducedMotion);
+configureAudio(profile.value.volume, profile.value.muted);
 const opening = createOpening(inspection || returningFromSteam(), reducedMotion);
 const portraitPath = (id: FighterId, frame: 'bust' | 'icon' = 'bust') =>
   import.meta.env.BASE_URL + 'portraits/' + id + (frame === 'icon' ? '-icon' : '') + '.webp';
+const clockTime = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 
 async function boot() {
   await RAPIER.init();
@@ -54,13 +68,13 @@ async function boot() {
   function showArena(id: ArenaId) {
     if (displayedArena === id) return scenery;
     disposeScenery(scenery.root);
-    const next = id === 'dock' ? createDock(scene) : createArena(scene);
+    const next = id === 'turbine' ? createArena(scene) : id === 'dock' ? createDock(scene) : createArenaWorld(scene, id);
     scenery = next;
     displayedArena = id;
     void scenery.ready?.catch(error => {
       if (scenery !== next) return;
       displayedArena = undefined;
-      status.textContent = 'No se pudo cargar el arte de la arena. Vuelve a seleccionarla.';
+      playStatus.textContent = 'No se pudo cargar el arte de la arena. Vuelve a seleccionarla.';
       console.error(error);
     });
     return scenery;
@@ -80,14 +94,29 @@ async function boot() {
     break: 'GUARDIA ROTA', dodge: '', jump: '', ko: '¡KO!', fall: '¡FUERA!', swing: '' };
   let match: Match | undefined, network: NetworkRound | undefined, roomCode: string | undefined;
   let models: FighterModel[] = [];
+  let objectiveArt: ReturnType<typeof createObjectiveArt> | undefined;
+  let announcedGoals: readonly number[] = [0, 0];
   let previousPositions: Point[] = [];
   let seat = 0;
-  let chosen: FighterId = 'bronko';
+  let chosen = profile.value.active;
+  let viewed = chosen;
+  let screen: MenuScreen = 'home';
+  let rewardedRound: Match | undefined;
+  const screens = Array.from(menu.querySelectorAll<HTMLElement>('[data-screen]'));
+  const navigation = Array.from(menu.querySelectorAll<HTMLButtonElement>('#menu-nav [data-open]'));
+  const introElement = element('opening');
+  const performancePanel = mountPerformancePanel(element('performance-panel'));
+  const volume = element<HTMLInputElement>('volume');
+  const shakeToggle = element<HTMLInputElement>('camera-shake');
+  const buyFighter = element<HTMLButtonElement>('unlock-fighter');
   let mode: ModeId = 'survival';
+  const practiceButton = element<HTMLButtonElement>('practice');
+  const drillSelect = element<HTMLSelectElement>('training-select');
+  const trainingHud = mountTrainingHud(element('training-hud'));
   let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
-  let frameNewRound = false;
+  let snapCamera = false, previewLighting = false;
   let accumulator = 0, publishedFinish = false;
   let networkEvents: Match['events'] = [];
   let waitingSince = 0, lastHeartbeat = 0;
@@ -105,22 +134,32 @@ async function boot() {
     image.decoding = 'async';
     const name = document.createElement('strong');
     name.textContent = id.toUpperCase();
-    card.append(image, name);
+    const cost = document.createElement('span');
+    cost.className = 'fighter-cost';
+    card.append(image, name, cost);
     card.onclick = () => {
-      if (chosen === id && previewReady) return;
-      chosen = id;
-      void preview();
+      if (profile.value.unlocked.includes(id)) void profile.change({ kind: 'fighter', id });
+      if (viewed !== id || !previewReady) void preview(id);
     };
     rosterPanel.append(card);
     return card;
   });
+  function updatePracticeChoice() {
+    const chosenDrill = drillSelect.value as DefenseDrill | '';
+    drillSelect.options[0].text = mode === 'football' ? 'Remates' : 'Combate libre';
+    practiceButton.textContent = chosenDrill ? 'Empezar ejercicio' : mode === 'football' ? 'Practicar remates' : 'Practicar combate';
+  }
+  drillSelect.onchange = updatePracticeChoice;
   document.querySelectorAll<HTMLInputElement>('#modes input').forEach(button => {
-    button.onchange = () => { if (button.checked) mode = button.value as ModeId; };
+    button.onchange = () => {
+      if (!button.checked) return;
+      mode = button.value as ModeId;
+      updatePracticeChoice();
+    };
   });
   for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
   function updateArenaChoice() {
     const info = arenas[selectedArena];
-    element('arena-name').textContent = info.name;
     element('arena-description').textContent = info.description;
     showArena(selectedArena);
   }
@@ -134,12 +173,73 @@ async function boot() {
     clip.add(new Option(name, name));
   }
   clip.onchange = () => { previewClip = clip.value; };
-  mute.onclick = () => {
-    const off = toggleMute();
-    mute.setAttribute('aria-pressed', String(off));
-    mute.textContent = off ? 'Sonido en silencio' : 'Sonido activo';
-    if (active()) mute.blur();
+  function refreshFighters(save: Profile) {
+    cards.forEach((card, index) => {
+      const id = roster[index], locked = !save.unlocked.includes(id);
+      card.toggleAttribute('data-locked', locked);
+      card.toggleAttribute('data-equipped', chosen === id);
+      card.setAttribute('aria-pressed', String(viewed === id));
+      card.querySelector('.fighter-cost')!.textContent = locked ? fighterPrices[id] + ' Fichas'
+        : chosen === id ? 'En uso' : '';
+    });
+    const locked = !save.unlocked.includes(viewed);
+    const price = fighterPrices[viewed];
+    element('fighter-unlock').hidden = !locked;
+    buyFighter.disabled = !locked || save.fichas < price;
+    buyFighter.textContent = 'Desbloquear · ' + price + ' Fichas';
+    element('unlock-message').textContent = save.fichas < price
+      ? 'Te faltan ' + (price - save.fichas) + ' Fichas. Gánalas jugando contra la IA.' : 'Disponible con tus Fichas.';
+    const home = element('home-portrait');
+    home.dataset.portrait = chosen;
+    const icon = home.querySelector('img')!;
+    if (icon.getAttribute('src') !== portraitPath(chosen, 'icon')) icon.src = portraitPath(chosen, 'icon');
+    element('home-name').textContent = chosen;
+  }
+
+  function openScreen(next: MenuScreen, focus = true) {
+    if (launching) return;
+    screen = next;
+    document.body.dataset.screen = next;
+    screens.forEach(panel => { panel.hidden = panel.dataset.screen !== next; });
+    navigation.forEach(button => {
+      if (button.dataset.open === next) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    if (next === 'home' && (viewed !== chosen || !previewReady) && introElement.hidden) void preview(chosen);
+    snapCamera = true;
+    if (focus) {
+      const target = next === 'fighters' ? cards.find(card => card.dataset.fighter === viewed) : navigation.find(button => button.dataset.open === next);
+      target?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+
+  mountProgression(profile);
+  profile.subscribe(save => {
+    const changed = chosen !== save.active;
+    chosen = save.active;
+    document.body.dataset.frame = save.frame;
+    volume.value = String(save.volume);
+    element('volume-value').textContent = save.volume + '%';
+    shakeToggle.checked = save.shake;
+    mute.setAttribute('aria-pressed', String(save.muted));
+    mute.textContent = save.muted ? 'Sonido en silencio' : 'Sonido activo';
+    configureAudio(save.volume, save.muted);
+    refreshFighters(save);
+    refreshStartButtons();
+    if (changed && screen === 'home' && !match && !launching && introElement.hidden) void preview(chosen);
+  });
+  navigation.forEach((button, i) => { button.onclick = () => openScreen(menuScreens[i]); });
+  element('change-fighter').onclick = () => openScreen('fighters');
+  introElement.addEventListener('introclosed', () => openScreen('home', false));
+  buyFighter.onclick = () => { void profile.change({ kind: 'fighter', id: viewed }); };
+  volume.oninput = () => {
+    configureAudio(volume.valueAsNumber, profile.value.muted);
+    element('volume-value').textContent = volume.value + '%';
   };
+  volume.onchange = () => { void profile.change({ kind: 'options', options: { volume: volume.valueAsNumber } }); };
+  shakeToggle.onchange = () => { void profile.change({ kind: 'options', options: { shake: shakeToggle.checked } }); };
+  mute.onclick = () => { void profile.change({ kind: 'options', options: { muted: !profile.value.muted } }); };
 
   function showModels(next: FighterModel[]) {
     for (const model of models) {
@@ -149,38 +249,48 @@ async function boot() {
     models = next;
     for (const model of models) scene.add(model.root, model.skeleton);
   }
+  function refreshStartButtons(disabled = launching) {
+    startButton.disabled = disabled || !previewReady || viewed !== chosen;
+    practiceButton.disabled = startButton.disabled;
+  }
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
     onlineButton.disabled = disabled;
-    arenaSelect.disabled = disabled;
-    startButton.disabled = disabled || !previewReady;
+    arenaSelect.disabled = drillSelect.disabled = disabled;
+    refreshStartButtons(disabled);
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
-  async function preview() {
+  async function preview(id: FighterId) {
+    viewed = id;
     const request = ++loadId;
     previewReady = false;
-    const id = chosen;
-    startButton.disabled = true;
-    startLabel.textContent = 'Jugar contra la IA';
+    fighterPreview.setAttribute('aria-busy', 'true');
+    refreshStartButtons();
     status.textContent = 'Cargando luchador…';
-    cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.fighter === id)));
-    element('chosen').textContent = id.toUpperCase();
-    const portrait = element('chosen-portrait');
-    portrait.dataset.portrait = id;
-    portrait.querySelector('img')!.src = portraitPath(id, 'icon');
+    if (screen === 'home') playStatus.textContent = 'Cargando luchador…';
+    refreshFighters(profile.value);
+    element('chosen').textContent = id;
+    fighterPreview.dataset.portrait = id;
     element('style-a').textContent = profiles[id].label;
+    element<HTMLMeterElement>('fighter-speed').value = profiles[id].speed;
+    element<HTMLMeterElement>('fighter-reach').value = attackSpec('jab', id).reach;
+    element<HTMLMeterElement>('fighter-force').value = attackSpec('heavy', id).force;
     try {
       const model = await loadFighter(id);
       if (request !== loadId) { model.skeleton.dispose(); return; }
       showModels([model]);
       previewReady = true;
       status.textContent = inspection ? id + ' · ' + model.bones + ' huesos' : '';
+      playStatus.textContent = '';
     } catch (error) {
       if (request !== loadId) return;
       console.error(error);
-      status.textContent = 'No se pudo cargar el luchador. Pulsa su ficha para reintentar.';
+      status.textContent = playStatus.textContent = 'No se pudo cargar el luchador. Pulsa su ficha para reintentar.';
     } finally {
-      if (request === loadId) startButton.disabled = !previewReady;
+      if (request === loadId) {
+        fighterPreview.removeAttribute('aria-busy');
+        refreshStartButtons();
+      }
     }
   }
 
@@ -189,29 +299,155 @@ async function boot() {
     { Space: 'jump', KeyJ: 'jab', KeyK: 'heavy', KeyL: 'dodge', KeyE: 'parry' };
   const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'ShiftLeft', 'ShiftRight', ...Object.keys(actions)]);
   let queued: MoveInput['action'];
-  const active = () => match && match.result === undefined && (network || !bindings.open);
+  const readController = createController();
+  let controllerInput: MoveInput = neutral;
+  let controllerConnected = false;
+  type InputDevice = 'keyboard' | 'standard' | 'sony';
+  let inputDevice: InputDevice = 'keyboard';
+  const padLabels = {
+    standard: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', pause: 'Menú', reset: 'Vista' },
+    sony: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', pause: 'Options', reset: 'Share' },
+  };
+  function updateHelp() {
+    if (!match) return;
+    const shots = match.practice && match.mode === 'football';
+    const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
+    let text = pad
+      ? 'Stick mover · ' + pad.rb + ' correr · ' + pad.a + ' salto · ' + pad.x + ' ataque · ' + pad.y +
+        ' fuerte · ' + pad.b + ' esquiva · ' + pad.lt + ' bloqueo · ' + pad.lb + ' parry'
+      : 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+    if (shots) text = pad ? 'Stick mover · ' + pad.rb + ' correr · ' + pad.x + ' remate · ' + pad.y + ' tiro fuerte'
+      : 'WASD mover · Mayús correr · J remate · K tiro fuerte';
+    help.textContent = text + (match.practice ? ' · ' + (pad?.reset ?? 'R') + ' reiniciar' : '');
+    element('round-info').dataset.reset = pad?.reset ?? 'R';
+  }
+  function setInputDevice(device: InputDevice) {
+    if (inputDevice === device) return;
+    inputDevice = device;
+    document.body.toggleAttribute('data-gamepad', device !== 'keyboard');
+    const labels = padLabels[device === 'sony' ? 'sony' : 'standard'];
+    document.querySelectorAll<HTMLElement>('[data-pad-key]').forEach(key => {
+      key.textContent = labels[key.dataset.padKey as keyof typeof labels];
+    });
+    updateHelp();
+  }
+  const active = () => match && match.result === undefined && (network || (!launching && !bindings.open));
   addEventListener('keydown', event => {
-    if (!active() || bindings.open || !playable.has(event.code) || event.target instanceof HTMLButtonElement) return;
+    if (event.code === 'F3') {
+      if (introElement.hidden && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) performancePanel.toggle();
+      }
+      return;
+    }
+    if (!event.metaKey && !event.ctrlKey && !event.altKey) setInputDevice('keyboard');
+    if (event.code === 'Escape' && active() && !bindings.open && !event.repeat) {
+      event.preventDefault();
+      element('controls').click();
+      return;
+    }
+    if (!active() || bindings.open || event.target instanceof HTMLButtonElement) return;
+    if (match?.practice && event.code === 'KeyR') {
+      event.preventDefault();
+      if (!event.repeat) start(true);
+      return;
+    }
+    if (!playable.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
     if (!event.repeat && actions[event.code]) queued = actions[event.code];
   });
   addEventListener('keyup', e => keys.delete(e.code));
-  function clearInput() { keys.clear(); queued = undefined; }
-  element('controls').onclick = () => { clearInput(); bindings.showModal(); };
+  function clearInput() {
+    keys.clear();
+    queued = undefined;
+    controllerInput = neutral;
+    if (match) match.fighters[seat].buffered = undefined;
+  }
+  const leaveMatch = element<HTMLButtonElement>('leave-match');
+  const restartMatch = element<HTMLButtonElement>('restart-match');
+  const pauseError = element('pause-error');
+  function openControls() {
+    if (launching || bindings.open) return;
+    clearInput();
+    leaveMatch.hidden = !match;
+    restartMatch.hidden = !match || Boolean(network) || match.result !== undefined;
+    restartMatch.textContent = match?.practice ? 'Reiniciar práctica' : 'Reiniciar partida';
+    element('resume-match').textContent = match ? 'Reanudar' : 'Cerrar';
+    element('bindings-title').textContent = match && !network ? 'Pausa' : 'Controles';
+    pauseError.hidden = true;
+    bindings.showModal();
+  }
+  element('controls').onclick = openControls;
+  element('show-controls').onclick = openControls;
+  bindings.addEventListener('close', () => {
+    if (match && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  restartMatch.onclick = () => {
+    if (!match || network || match.result !== undefined) return;
+    bindings.close();
+    start(true);
+  };
+  leaveMatch.onclick = () => { bindings.close(); void back(Boolean(network)); };
   addEventListener('blur', clearInput);
+  addEventListener('pointerdown', () => setInputDevice('keyboard'));
   document.addEventListener('visibilitychange', clearInput);
+  function pollController(now: number) {
+    const pad = readController(now);
+    controllerInput = neutral;
+    if (!pad) {
+      if (controllerConnected && inputDevice !== 'keyboard') {
+        clearInput();
+        setInputDevice('keyboard');
+        if (active() && !network) element('controls').click();
+      }
+      controllerConnected = false;
+      return;
+    }
+    controllerConnected = true;
+    if (pad.used) setInputDevice(pad.sony ? 'sony' : 'standard');
+    const intro = element('opening');
+    const dialogue = document.querySelector<HTMLDialogElement>('dialog[open]');
+    if (!intro.hidden) {
+      if (pad.cancel) element('skip').click();
+      else if (pad.navigate || pad.confirm) navigateController(intro, pad.navigate, pad.confirm);
+      return;
+    }
+    if (dialogue) {
+      if (pad.cancel || (pad.pause && dialogue === bindings)) {
+        if (dialogue.dispatchEvent(new Event('cancel', { cancelable: true }))) dialogue.close();
+      } else if (pad.navigate || pad.confirm) navigateController(dialogue, pad.navigate, pad.confirm);
+      return;
+    }
+    if (active()) {
+      if (pad.pause) { element('controls').click(); return; }
+      if (pad.reset && match?.practice) { start(true); return; }
+      controllerInput = pad.movement;
+      if (pad.action) queued = pad.action;
+      return;
+    }
+    if (pad.cancel && !finish.hidden) element('back').click();
+    else if (pad.cancel && screen !== 'home') openScreen('home');
+    else if (pad.pause && !menu.hidden) openScreen('options');
+    else if (pad.switchPage && !menu.hidden) {
+      const index = menuScreens.indexOf(screen) + pad.switchPage;
+      openScreen(menuScreens[(index + menuScreens.length) % menuScreens.length]);
+    } else if (pad.navigate || pad.confirm) navigateController(finish.hidden ? element('interface') : finish, pad.navigate, pad.confirm);
+  }
   function input(): MoveInput {
     const down = (key: string) => Number(keys.has(key));
     const action = queued;
     queued = undefined;
-    return { x: down('KeyD') - down('KeyA'), z: down('KeyS') - down('KeyW'), guard: keys.has('KeyQ'), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight'), action };
+    const x = down('KeyD') - down('KeyA'), z = down('KeyS') - down('KeyW');
+    return { x: x || z ? x : controllerInput.x, z: x || z ? z : controllerInput.z,
+      guard: keys.has('KeyQ') || controllerInput.guard,
+      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || controllerInput.sprint, action };
   }
 
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
-  const lobby = setupLobby(() => ({ fighter: chosen, mode }), async state => {
+  const lobby = setupLobby(() => ({ fighter: chosen, mode, arena: selectedArena }), async state => {
     if (state.players.length !== PARTY_SIZE) throw Error('La sala debe estar completa para empezar.');
-    await launch(state.players.map(entry => entry.fighter), state.mode, 'turbine', state);
+    await launch(state.players.map(entry => entry.fighter), state.mode, state.arena, state);
   });
   onlineButton.onclick = lobby.open;
 
@@ -221,12 +457,13 @@ async function boot() {
     network = undefined;
     roomCode = undefined;
   }
-  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby) {
+  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby,
+    practice = false, drill?: DefenseDrill) {
     if (launching) return;
     launching = true;
     blockSelection(true);
     ++loadId;
-    status.textContent = 'Cargando partida…';
+    playStatus.textContent = 'Cargando partida…';
     try {
       const stage = showArena(arena);
       await stage.ready;
@@ -240,70 +477,101 @@ async function boot() {
       network = connection;
       roomCode = online?.code;
       seat = online?.you ?? 0;
-      match = new Match(ids, gameMode, arena);
+      match = new Match(ids, gameMode, arena, practice, drill);
+      trainingHud.reset();
+      rewardedRound = undefined;
+      objectiveArt?.dispose();
+      objectiveArt = match.objective ? createObjectiveArt(match.objective) : undefined;
+      if (objectiveArt) scene.add(objectiveArt.root);
+      announcedGoals = [0, 0];
       showModels(loaded);
       previousPositions = match.fighters.map(f => f.body.translation());
       clearInput();
       document.body.classList.add('in-match');
-      arenaCard.hidden = true;
       finish.hidden = menu.hidden = true;
-      hud.hidden = help.hidden = false;
-      help.textContent = 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+      element('controls').hidden = false;
+      hud.hidden = false;
+      help.hidden = !practice || Boolean(drill);
+      updateHelp();
       callout.dataset.tone = '';
-      callout.textContent = '¡A LUCHAR!';
-      messageTime = .9;
+      callout.removeAttribute('data-small');
+      callout.textContent = practice ? '' : '¡A LUCHAR!';
+      messageTime = practice ? 0 : .9;
       finishTime = accumulator = 0;
-      frameNewRound = true;
+      snapCamera = true;
       networkEvents = [];
       publishedFinish = false;
       waitingSince = online ? performance.now() : 0;
       lastHeartbeat = 0;
-      rings.forEach((ring, i) => { ring.material.color.setHex(i === seat ? 0xffe09b : 0xe18b66); });
       buildHud(ids);
       updateHud();
       document.activeElement instanceof HTMLElement && document.activeElement.blur();
     } finally {
       launching = false;
       blockSelection(false);
-      status.textContent = '';
+      playStatus.textContent = '';
     }
   }
-  function start(again = false) {
-    if (!previewReady || launching) return;
+  function start(again = false, practice = Boolean(again && match?.practice), drillOverride?: DefenseDrill) {
+    if ((!again && (!previewReady || viewed !== chosen || screen !== 'home')) || launching) return;
     void unlock();
-    const gameMode = again ? match?.mode ?? mode : mode;
-    void launch(lineup(chosen), gameMode, again ? match?.arena ?? selectedArena : selectedArena).catch(error => {
+    const selected = again ? match?.mode ?? mode : mode;
+    const chosenDrill = (drillSelect.value || undefined) as DefenseDrill | undefined;
+    const runDrill = drillOverride ?? (again ? match?.training?.drill : chosenDrill);
+    const drill = practice ? runDrill : undefined;
+    const gameMode = practice && (drill || selected !== 'football') ? 'score' : selected;
+    const fighter = again && match ? match.fighters[seat].id : chosen;
+    const fighters = lineup(fighter).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
+    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined, practice, drill).catch(error => {
       console.error(error);
-      status.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
+      const message = 'No se pudo cargar la partida. Puedes reintentar.';
+      if (again && match && match.result === undefined) {
+        openControls();
+        pauseError.textContent = message;
+        pauseError.hidden = false;
+      } else playStatus.textContent = message;
     });
   }
   startButton.onclick = () => start();
+  practiceButton.onclick = () => start(false, true);
   async function back(online = false) {
     disconnect();
     match?.world.free();
     match = undefined;
+    trainingHud.reset();
+    objectiveArt?.dispose();
+    objectiveArt = undefined;
+    showModels([]);
+    previewReady = false;
     finish.hidden = hud.hidden = help.hidden = true;
-    menu.hidden = arenaCard.hidden = false;
+    menu.hidden = false;
+    element('controls').hidden = true;
+    openScreen('home', false);
     updateArenaChoice();
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
     callout.textContent = '';
-    await preview();
     if (online) lobby.open();
-    else cards.find(card => card.dataset.fighter === chosen)?.focus({ preventScroll: true });
+    else navigation[0].focus({ preventScroll: true });
   }
   again.onclick = () => network ? void back(true) : start(true);
+  const resultPractice = element<HTMLButtonElement>('result-practice');
+  resultPractice.onclick = () => { if (!finish.hidden && !resultPractice.hidden) start(true, true, 'block'); };
   element('back').onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
-  let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; health?: number }[] = [];
+  let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; stamina?: HTMLMeterElement; health?: number }[] = [];
   function buildHud(ids: FighterId[]) {
+    const round = match!;
+    element('team-score').hidden = !round.objective;
+    element('hud-roster').setAttribute('aria-label', round.objective ? 'Aliados y rivales' : 'Rivales');
     players = ids.map((id, i) => {
       const card = document.createElement('div');
       card.className = 'hud-card';
       const local = i === seat;
       card.dataset.local = String(local);
       card.dataset.portrait = id;
+      if (round.objective) card.dataset.team = String(teamOf(i, ids.length));
       const portraitFrame = document.createElement('div');
       portraitFrame.className = 'portrait-frame';
       const portrait = new Image(176, 176);
@@ -335,20 +603,37 @@ async function boot() {
       hp.setAttribute('aria-valuemax', '100');
       const status = document.createElement('small');
       status.className = 'hud-status';
-      stats.append(line, hp, status);
+      stats.append(line, hp);
+      let stamina: HTMLMeterElement | undefined;
+      if (local) {
+        const endurance = document.createElement('div');
+        endurance.className = 'hud-endurance';
+        const label = document.createElement('span');
+        label.textContent = 'Resistencia';
+        stamina = document.createElement('meter');
+        stamina.setAttribute('aria-label', 'Resistencia');
+        stamina.max = 100;
+        endurance.append(label, stamina);
+        stats.append(endurance);
+      }
+      stats.append(status);
       card.append(portraitFrame, stats);
-      return { card, hp, value, status };
+      return { card, hp, value, status, stamina };
     });
     element('hud-self').replaceChildren(players[seat].card);
     element('hud-roster').replaceChildren(...players.filter((_, i) => i !== seat).map(p => p.card));
-    element('round-mode').textContent = modes[match!.mode].name;
+    element('round-mode').textContent = round.training ? drillNames[round.training.drill]
+      : round.practice ? round.objective ? 'Práctica de remates' : 'Práctica de combate' : modes[round.mode].name;
     element('round-arena').textContent = arenas[match!.arena].name;
   }
   function updateHud() {
-    if (!match) return;
-    const competition = match.mode === 'score';
-    match.fighters.forEach((fighter, index) => {
+    const round = match;
+    if (!round) return;
+    const competition = round.mode === 'score';
+    const objective = round.objective;
+    round.fighters.forEach((fighter, index) => {
       const p = players[index];
+      if (p.stamina) p.stamina.value = fighter.eliminated ? 0 : Math.round(fighter.stamina);
       const health = fighter.eliminated ? 0 : fighter.hp;
       if (p.health !== health) {
         p.health = health;
@@ -359,39 +644,117 @@ async function boot() {
         p.card.toggleAttribute('data-critical', health > 0 && health <= 25);
       }
       p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
-      const state = competition ? fighter.score + ' KO' :
+      const state = round.practice ? index !== seat ? 'Rival de práctica' : fighter.eliminated ? 'Reapareces…' : '' :
+        competition || objective ? (competition ? fighter.score + ' KO' : teamNames[teamOf(index, round.fighters.length)]) +
+        (index === seat && fighter.eliminated ? ' · Reapareces…' :
+          index === seat && fighter.spawnShield > round.tick ? ' · Protección' : '') :
         fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
       if (p.status.textContent !== state) p.status.textContent = state;
     });
-    const ticks = competition ? Math.max(0, ROUND_LIMIT - match.tick) : match.tick;
+    const ticks = competition || objective ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
-    element('clock').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-    element('round-info').textContent = competition ? 'Meta · 5 KO' : match.fighters.filter(f => !f.eliminated).length + ' en pie';
+    element('clock').textContent = round.practice ? 'Libre' : clockTime(seconds);
+    element('round-info').textContent = round.practice ? (element('round-info').dataset.reset ?? 'R') + ' · Reiniciar' : objective
+      ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
+      : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
+    if (round.training) {
+      const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
+      const bindings = { block: pad?.lt ?? 'Q', parry: pad?.lb ?? 'E', dodge: pad?.b ?? 'L' };
+      trainingHud.update(round, bindings[round.training.drill]);
+    }
+    if (objective) {
+      const [blue, amber] = objective.points;
+      const football = objective.mode === 'football';
+      for (const [id, points] of [['blue-score', blue], ['amber-score', amber]] as const) {
+        const score = element(id);
+        const text = football ? String(points) : Math.floor(points / 60) + ' s';
+        if (score.textContent !== text) score.textContent = text;
+      }
+      if (football && (blue > announcedGoals[0] || amber > announcedGoals[1])) {
+        const team = blue > announcedGoals[0] ? 0 : 1;
+        callout.textContent = team === 0 ? '¡GOL DEL AZUL!' : '¡GOL DEL ÁMBAR!';
+        callout.dataset.tone = '';
+        callout.removeAttribute('data-small');
+        messageTime = 1.15;
+        sound('heavy', 0);
+      }
+      if (football) announcedGoals = [blue, amber];
+    }
   }
   function showResult(disconnected = false) {
     if (!match) return;
     const winner = match.result;
-    element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : match.fighters[winner].id.toUpperCase() + ' GANA';
+    const winnerName = winner == null ? '' : match.objective ? teamNames[teamOf(winner, match.fighters.length)] : match.fighters[winner].id;
+    const review = !disconnected && !network && !match.practice && match.mode === 'survival'
+      ? reviewSurvival(match.tick, match.fighters, seat) : undefined;
+    element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : winnerName.toUpperCase() + ' GANA';
     element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
-      : match.mode === 'score' ? 'Puntuación final de Refriega.' : 'Fin de Supervivencia.';
-    again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
+      : review?.cause === 'fall' ? 'Caíste fuera de la arena.'
+      : review?.cause === 'ko' ? 'Te eliminaron por KO.'
+      : review ? 'Fuiste el último luchador en pie.'
+      : 'Fin de ' + modes[match.mode].name + '.';
+    element('round-review').hidden = !review;
+    resultPractice.hidden = review?.cause !== 'ko';
+    if (review) {
+      element('round-place-label').textContent = review.tied ? 'Puesto compartido' : 'Puesto';
+      element('round-place').textContent = review.place + '.º de ' + review.total;
+      element('round-eliminations').textContent = String(review.eliminations);
+      element('round-survived').textContent = clockTime(review.survivedSeconds);
+      const tip = element('round-tip');
+      tip.hidden = !review.cause;
+      tip.textContent = review.cause === 'fall'
+        ? 'Pelea un paso más adentro. Cerca del borde, deja de correr antes de atacar.'
+        : 'Gira hacia quien te ataca y bloquea de frente. Si te rodean, busca espacio.';
+    }
+    const reward = element('round-reward');
+    reward.hidden = true;
+    if (!disconnected && !network && !match.practice && winner !== undefined && rewardedRound !== match) {
+      const round = match;
+      rewardedRound = round;
+      const won = winner !== null && (round.objective ? teamOf(winner, round.fighters.length) === teamOf(seat, round.fighters.length) : winner === seat);
+      void profile.change({ kind: 'round', won }).then(({ before, after }) => {
+        if (match !== round || finish.hidden) return;
+        reward.textContent = '+' + (after.fichas - before.fichas) + ' Fichas' +
+          (after.xp > before.xp ? ' · +' + (after.xp - before.xp) + ' XP' : '');
+        reward.hidden = false;
+      });
+    }
+    again.textContent = network ? 'Volver al online' : 'Revancha';
     finish.hidden = false;
     help.hidden = true;
     again.focus();
   }
 
   function playEffects(events: Match['events']) {
+    const fighter = match!.fighters[seat];
+    const player = fighter.eliminated ? tracked : fighter.body.translation();
     for (const event of events) {
       effects.add(event);
-      sound(event.kind, event.point.x);
+      const dx = event.point.x - player.x;
+      const distance = Math.hypot(dx, event.point.z - player.z);
+      if (distance < 12) sound(event.kind, dx);
       const message = messages[event.kind];
-      if (message) {
+      const nearby = distance < 5;
+      if (message && nearby && !match?.training) {
         callout.textContent = message;
         callout.dataset.tone = event.kind === 'block' || event.kind === 'parry' ? 'defense' : '';
-        messageTime = .62;
+        callout.setAttribute('data-small', '');
+        messageTime = .46;
       }
-      if (!reducedMotion && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
+      if (nearby && profile.value.shake && (event.kind === 'heavy' || event.kind === 'parry' || event.kind === 'ko')) shake = .18;
     }
+  }
+  function advancePositions(round: Match, advance: () => void) {
+    const previous = round.fighters.map(fighter => ({
+      position: fighter.body.translation(), eliminated: fighter.eliminated, shieldUntil: fighter.spawnShield,
+    }));
+    advance();
+    previousPositions = previous.map((state, index) => {
+      const fighter = round.fighters[index];
+      if (fighter.eliminated || (!state.eliminated && fighter.spawnShield <= state.shieldUntil)) return state.position;
+      models[index].reset();
+      return fighter.body.translation();
+    });
   }
   function step() {
     if (!match || !active()) return;
@@ -413,11 +776,12 @@ async function boot() {
       }
       waitingSince = 0;
       callout.textContent = '¡A LUCHAR!';
+      callout.removeAttribute('data-small');
       messageTime = .95;
     }
-    previousPositions = match.fighters.map(f => f.body.translation());
+    const round = match;
     const localInput = input();
-    match.step(network ? network.inputs(localInput) : [localInput]);
+    advancePositions(round, () => round.step(network ? network.inputs(localInput) : [localInput]));
     playEffects(match.events);
     if (network) {
       networkEvents.push(...match.events);
@@ -428,17 +792,15 @@ async function boot() {
       publishedFinish = match.result !== undefined;
     }
     match.events.length = 0;
-    updateHud();
   }
   function advanceRemote() {
     if (!match || !network || network.host || !active()) return;
     network.send(input());
     const frame = network.take();
     if (frame) {
-      previousPositions = match.fighters.map(f => f.body.translation());
-      installFrame(match, frame);
+      const round = match;
+      advancePositions(round, () => installFrame(round, frame));
       playEffects(frame.effects);
-      updateHud();
     }
     if (performance.now() - network.lastFrameTime > 14000 && match.result === undefined) {
       match.result = null;
@@ -446,8 +808,65 @@ async function boot() {
     }
   }
 
-  function render(dt: number) {
+  function frameCombat(round: Match) {
+    const points = round.fighters.filter(f => !f.eliminated).map(f => f.body.translation()).filter(p => p.y > -.25);
+    const ball = round.objective?.ball?.translation();
+    if (ball && ball.y > 0) points.push(ball);
+    if (round.objective?.mode === 'football' && camera.aspect >= 1.28) {
+      const { goalX, z } = round.objective.field;
+      points.push({ x: -goalX, y: 1, z }, { x: goalX, y: 1, z });
+    }
+    if (!points.length) return;
+    const own = round.fighters[seat];
+    const local = own.body.translation();
+    const wide = T.MathUtils.smoothstep(camera.aspect, .62, 1.28);
+    const radius = 8.5 + wide * 28;
+    const followLocal = !own.eliminated && local.y > -.25;
+    const group = followLocal && wide < 1 ? points.filter(p => Math.hypot(p.x - local.x, p.z - local.z) <= radius) : points;
+    const bounds = new T.Box3().setFromPoints(group.map(p => new T.Vector3(p.x, 0, p.z)));
+    bounds.getCenter(target);
+    if (followLocal) target.lerp(new T.Vector3(local.x, 0, local.z), .64 * (1 - wide));
+    target.y = 1.05;
+    const sin = .54, cos = Math.sqrt(1 - sin * sin);
+    const fov = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
+    const clearance = round.arena === 'turbine' ? 0 : round.arena === 'dock' ? .9 : 3.8;
+    let distance = round.training ? 10.1 : 14.5 + clearance * wide;
+    for (const point of group) {
+      const dx = point.x - target.x, dy = point.y + .2 - target.y, dz = point.z - target.z;
+      const depth = dy * sin + dz * cos;
+      const horizontal = (Math.abs(dx) + .95) / (fov * camera.aspect * .91);
+      const vertical = (Math.abs(dy * cos - dz * sin) + .95) / (fov * .67);
+      distance = Math.max(distance, depth + Math.max(horizontal, vertical));
+    }
+    desired.set(target.x, target.y + distance * sin, target.z + distance * cos);
+  }
+
+  function render(dt: number, now: number) {
+    if (!match && introElement.hidden && screen !== 'home' && screen !== 'fighters') {
+      performancePanel.resetSample();
+      return;
+    }
     const openingShot = opening.showingFighter && models.length > 0;
+    const stage = !openingShot && !match && !menu.hidden
+      ? screen === 'fighters' ? fighterStage.getBoundingClientRect()
+        : screen === 'home' ? element('home-stage').getBoundingClientRect() : undefined
+      : undefined;
+    if (Boolean(stage) !== previewLighting) {
+      previewLighting = Boolean(stage);
+      sky.color.setHex(previewLighting ? 0xe2edff : 0xffe6ca);
+      sky.groundColor.setHex(previewLighting ? 0x4c4274 : 0x6f3a34);
+      sun.color.setHex(previewLighting ? 0xfff1de : 0xffdbc0);
+      bounce.color.setHex(previewLighting ? 0x9cbaff : 0xffad6a);
+    }
+    if (stage?.height) {
+      const offsetX = innerWidth / 2 - stage.left - stage.width / 2;
+      const offsetY = innerHeight / 2 - stage.top - stage.height / 2;
+      const view = camera.view;
+      if (!view?.enabled || view.fullWidth !== innerWidth || view.fullHeight !== innerHeight ||
+        view.offsetX !== offsetX || view.offsetY !== offsetY) {
+        camera.setViewOffset(innerWidth, innerHeight, offsetX, offsetY, innerWidth, innerHeight);
+      }
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     if (openingShot) {
       const stage = models[0];
       const phase = opening.poseTime();
@@ -462,20 +881,11 @@ async function boot() {
       camera.position.copy(desired);
       wasOpening = true;
     } else if (match) {
-      const points = match.fighters.filter(f => !f.eliminated).map(f => f.body.translation());
-      const center = points.reduce<T.Vector3>((v, p) => v.set(v.x + p.x, 0, v.z + p.z), target.set(0, 0, 0));
-      center.divideScalar(Math.max(1, points.length));
-      const spread = Math.max(0, ...points.map(p => Math.hypot(p.x - center.x, p.z - center.z)));
-      const own = match.fighters[seat].body.translation();
-      if (!match.fighters[seat].eliminated) center.lerp(new T.Vector3(own.x, 0, own.z), match.arena === 'dock' ? .06 : .19);
-      center.y = .76;
-      const pull = Math.min(13.5, spread * .93) + Math.max(0, 1.4 - camera.aspect) * 5;
-      const dockClearance = match.arena === 'dock' ? .9 : 0;
-      desired.set(center.x * .64, 8.5 + pull * .72 + dockClearance * .52, center.z + 12.2 + pull + dockClearance);
-      if (frameNewRound) {
+      frameCombat(match);
+      if (snapCamera) {
         camera.position.copy(desired);
         tracked.copy(target);
-        frameNewRound = false;
+        snapCamera = false;
       }
       models.forEach((model, index) => {
         const f = match!.fighters[index], p = f.body.translation();
@@ -494,22 +904,29 @@ async function boot() {
         const ring = rings[index];
         ring.position.set(smooth.x, .026, smooth.z);
         ring.visible = f.grounded && !f.eliminated;
-        ring.material.opacity = index === seat || f.guard ? .95 : .56;
+        const signal = match!.training && index !== seat && match!.training.phase === 'telegraph';
+        const color = match!.objective ? teamColors[teamOf(index, models.length)] : index === seat ? 0xffe09b : 0xe18b66;
+        const cueColor = trainingHud.cue === 'window' ? 0x9af9db : 0xffca88;
+        ring.material.color.setHex(signal ? cueColor : f.spawnShield > match!.tick ? 0xdeffff : color);
+        ring.material.opacity = signal || index === seat || f.guard ? .95 : .56;
+        ring.scale.setScalar(signal ? 1.65 : 1);
         model.skeleton.visible = model.root.visible && inspection && bones.checked;
       });
     } else {
-      const compact = innerWidth <= 780;
-      target.set(compact ? .04 : -.44, compact ? -.34 : .88, .05);
-      desired.set(.20, compact ? 2.25 : 2.57, compact ? 7.4 : 7.8);
+      const stageHeight = stage?.height || innerHeight * .52;
+      const stageFill = stageHeight < 300 ? .76 : .83;
+      const distance = 2.15 * innerHeight / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * stageHeight * stageFill);
+      target.set(0, 1.08, 0);
+      desired.set(0, 1.85, distance);
       const model = models[0];
       if (model) {
-        model.root.visible = true;
-        model.root.position.set(compact ? .05 : 1.65, 0, compact ? 1.45 : 1.70);
+        model.root.visible = previewReady && Boolean(stage?.height);
+        model.root.position.set(0, 0, 0);
         model.root.rotation.y = -.23;
-        model.preview(dt, previewClip);
-        model.skeleton.visible = inspection && bones.checked;
+        model.preview(dt, screen === 'fighters' ? previewClip : 'idle');
+        model.skeleton.visible = model.root.visible && screen === 'fighters' && inspection && bones.checked;
       }
-      if (wasOpening) { camera.position.copy(desired); tracked.copy(target); wasOpening = false; }
+      if (wasOpening || snapCamera) { camera.position.copy(desired); tracked.copy(target); wasOpening = snapCamera = false; }
     }
     tracked.lerp(target, 1 - Math.exp(-dt * 4.5));
     camera.position.lerp(desired, 1 - Math.exp(-dt * 4.8));
@@ -519,13 +936,15 @@ async function boot() {
       glove.project(camera);
       opening.trackImpact(glove.x * .5 + .5, .5 - glove.y * .5);
     }
-    if (shake > 0) {
+    if (shake > 0 && dt > 0) {
       camera.rotateZ(Math.sin(performance.now() * .072) * shake * .07);
       shake = Math.max(0, shake - dt);
     }
     scenery.update(reducedMotion ? 0 : dt);
+    objectiveArt?.update();
     effects.update(dt);
     renderer.render(scene, camera);
+    if (introElement.hidden) performancePanel.recordFrame(now, renderer.info.render);
   }
 
   let last = performance.now();
@@ -533,21 +952,25 @@ async function boot() {
     const wall = Math.max(0, (now - last) / 1000), dt = Math.min(.09, wall);
     last = now;
     if (!document.hidden) {
+      if (document.hasFocus()) pollController(now);
       if (active()) {
         if (network && !network.host) advanceRemote();
         else {
-          accumulator += dt;
+          // Keep the drill's brief input window visible at low render frame rates.
+          accumulator += Math.min(match?.training ? .07 : .25, wall);
           while (accumulator >= STEP) { step(); accumulator -= STEP; }
         }
+        updateHud();
       } else if (match && match.result !== undefined && finish.hidden) {
         finishTime += dt;
         if (network?.host && publishedFinish && Math.floor(finishTime * 10) !== Math.floor((finishTime - dt) * 10))
           network.publish(snapshot(match, []));
         if (finishTime >= .60) showResult();
       }
-      if (messageTime > 0 && (messageTime -= dt) <= 0) callout.textContent = '';
+      const paused = match && !network && bindings.open;
+      if (!paused && messageTime > 0 && (messageTime -= dt) <= 0) callout.textContent = '';
       opening.update(Math.min(.30, wall));
-      render(dt);
+      render(paused ? 0 : dt, now);
     }
     requestAnimationFrame(frame);
   }
@@ -555,26 +978,42 @@ async function boot() {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight, false);
+    if (match) snapCamera = true;
   }
+  document.addEventListener('visibilitychange', () => {
+    last = performance.now();
+    accumulator = 0;
+    performancePanel.resetSample();
+  });
   resize();
   addEventListener('resize', resize);
   camera.position.set(.20, 2.57, 7.8);
   tracked.set(-.44, .88, .05);
   requestAnimationFrame(frame);
-  await preview();
+  openScreen('home', false);
+  await preview(introElement.hidden ? chosen : 'bronko');
   if (previewReady) opening.ready(); else opening.close();
   if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, selected: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
+    ready: previewReady, selected: viewed, choice: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
     mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
+    screen: match?.fighters.map(f => {
+      const p = f.body.translation();
+      const projected = new T.Vector3(p.x, p.y + .2, p.z).project(camera);
+      return { x: projected.x, y: projected.y, lost: Boolean(f.eliminated) };
+    }),
+    seat,
+    practice: match?.practice ?? false,
+    training: match?.training,
+    objective: match?.objective && { points: [...match.objective.points], ball: match.objective.ball?.translation(), controller: match.objective.controller },
   }) });
 }
 
 void boot().catch(error => {
   console.error(error);
   opening.close();
-  status.textContent = 'No se pudo iniciar el juego. Comprueba que WebGL está disponible.';
+  playStatus.textContent = 'No se pudo iniciar el juego. Comprueba que WebGL está disponible.';
 });
