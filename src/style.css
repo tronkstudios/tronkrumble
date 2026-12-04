@@ -538,3 +538,40 @@ body:is([data-screen=pass], [data-screen=shop], [data-screen=options]) #view can
 
 #founder-angle-label { display: flex; flex: 1 1 100%; gap: .75rem; align-items: center; }
 #founder-angle { min-width: 0; width: min(250px, 60%); accent-color: #ffda92; }
+
+#touch-controls {
+  position: fixed; z-index: 2; inset: auto max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
+  display: flex; justify-content: space-between; align-items: end; gap: .35rem; pointer-events: none;
+  user-select: none; -webkit-user-select: none;
+}
+#touch-stick, .touch-actions button { touch-action: none; pointer-events: auto; }
+#touch-stick {
+  position: relative; flex: 0 0 clamp(80px, 24vw, 124px); aspect-ratio: 1;
+  background: #18243bcc; border: 2px solid #d5e0fc7c; border-radius: 50%;
+}
+#touch-stick span {
+  position: absolute; inset: 28%; border-radius: 50%; pointer-events: none;
+  background: #aac5ef; border: 2px solid #e8f0ff; transform: translate(var(--stick-x, 0), var(--stick-z, 0));
+}
+.touch-actions { display: grid; grid-template-columns: repeat(3, minmax(48px, 1fr)); gap: .3rem; }
+.touch-actions button {
+  min-height: 44px; padding: 0 .28rem; color: var(--text); background: #243457ec;
+  border: 1px solid #c5dbff9c; border-radius: 9px; font-size: .73rem; font-weight: 800;
+}
+.touch-actions button:is([data-touch=jab], [data-touch=heavy]) { background: #56344cec; border-color: #ffcfabac; }
+.touch-actions button[data-touch=sprint] { grid-column: 2 / span 2; }
+.touch-actions button:active { background: #465e91; }
+.in-match:has(#touch-controls:not([hidden])) #hud-self { bottom: max(9.7rem, calc(env(safe-area-inset-bottom) + 9.2rem)); }
+.in-match:has(#touch-controls:not([hidden])) #help { display: none; }
+@media (max-height: 490px) and (orientation: landscape) {
+  .touch-actions { grid-template-columns: repeat(4, minmax(48px, 1fr)); }
+  .touch-actions button[data-touch=sprint] { grid-column: auto; }
+  .in-match:has(#touch-controls:not([hidden])) #hud-self { bottom: max(6.7rem, calc(env(safe-area-inset-bottom) + 6.2rem)); }
+}
+
+#finish { overflow-y: auto; }
+#round-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin: 0 0 1.15rem; }
+#round-summary div { padding: .58rem .25rem; background: #172443aa; border: 1px solid #e7eaff36; border-radius: .45rem; }
+#round-summary dt { color: #d3ddf2; font-size: .76rem; }
+#round-summary dd { margin: .25rem 0 0; color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.result-actions:has(#next-arena:not([hidden])) #again { grid-column: 1 / -1; }

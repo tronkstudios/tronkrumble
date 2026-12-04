@@ -20,7 +20,7 @@ TRONK RUMBLE es un juego de pelea 3D. Ocho luchadores se disputan una arena abie
 | [4. Hito jugable](https://aulaenlanube.com/programacion-ia/juego-3d/sesion-04/) | Rapier, lógica verificable sin navegador, rivales, partida completa y pantalla final. | `src/rules.ts` y `src/match.ts` se prueban sin render. Chromium completó Supervivencia en Dársena de Ámbar. Los informes de balance corren sin navegador. |
 | 5. Sala en red | Crear y unirse por código y ver al otro jugador. | La sala ya genera códigos de siete caracteres y reserva plazas mediante Supabase. Tras desplegar el servicio, verificar creación y unión en dos navegadores con dos cuentas Steam. La partida conserva el requisito de ocho participantes. |
 | 6. Partida en red | Vestíbulo, ronda completa e interpolación, con ranking en el menú. | Hay protocolo y vista interpolada de invitados. Faltan la ronda de ocho cuentas reales, comprobar la recuperación de una plaza y persistir resultados verificables para el ranking. Al perder el anfitrión, la ronda actual acaba por tiempo de espera. |
-| 7. Juego completo | Estados, HUD, efectos, ayuda, ajustes, táctil y pruebas. | Pausa local, HUD, SFX, impacto visual, opciones, teclado y mando están disponibles. Quedan los controles táctiles jugables y probarlos en dispositivos. |
+| 7. Juego completo | Estados, HUD, efectos, ayuda, ajustes, táctil y pruebas. | Pausa local, HUD, SFX, impacto visual, opciones, teclado y mando están disponibles. Los controles táctiles cubren movimiento y combate. `npm run test:touch` comprueba dos toques simultáneos, cancelación y pausa en un viewport móvil. Queda probar en teléfonos físicos. |
 | 8. Release | Publicar la 1.0 con documentación completa y presentar el proyecto. | Hay compilación web reproducible. Quedan la publicación estable, el cierre de los puntos anteriores y el formato de presentación que indique el aula. |
 
 La guía registra cada sesión con una etiqueta `sesion-01` y sucesivas y una bitácora que explica la petición al agente, el fallo, la corrección y su prueba. El historial existente de TRONK RUMBLE tiene cortes `v0.4.0` a `v0.6.0`. Para acreditar el proceso, referencia los commits reales de cada avance y etiqueta el trabajo de sesión en el que efectivamente se haga. [Sesiones y reglas del proyecto](https://aulaenlanube.com/programacion-ia/juego-3d/#sesiones)
@@ -41,6 +41,20 @@ La guía registra cada sesión con una etiqueta `sesion-01` y sucesivas y una bi
 2. Jugar una ronda contra la IA en Dársena de Ámbar. Mostrar ocho tarjetas de vida, una defensa, una expulsión, la pantalla de resultado y la revancha. Enseñar después el resultado de Playwright y el archivo Blender de la Dársena.
 3. Crear una sala, unirse en dos perfiles de navegación y comprobar que el botón de comienzo espera aforo completo. Reunir ocho cuentas y probar movimiento, resultado igual en todos los clientes, pérdida de conexión de un invitado y salida del anfitrión. Guardar evidencia de los dos clientes y la ronda de ocho.
 4. Explicar tres decisiones del proyecto con sus pruebas. Los originales se conservaron byte por byte y se hornearon derivados en Blender. La planta compartida mantiene alineados suelo visible y suelo físico. El anfitrión calcula golpes y expulsiones una vez por paso, y los clientes remotos dibujan las instantáneas interpoladas.
+
+## Prueba de juego y evidencia para la entrega
+
+**Pregunta.** ¿Cuántas personas eligen jugar otra ronda cuando llegan al resultado por primera vez?
+
+1. Da a cada participante el mismo punto de partida en una ventana limpia. Usa Refriega contra la IA en La Turbina y alterna el orden de las dos versiones entre participantes si comparas el resultado anterior con el nuevo.
+2. Dales el mando o el teléfono y pídeles que jueguen una ronda. Al llegar al resultado, guarda silencio. Registra si eligen revancha, otra arena, volver al menú o dejarlo. Anota por separado la frase que usen para explicar su decisión.
+3. Cuenta las revanchas y los cambios de arena iniciados por decisión propia. Divide entre las personas que vieron el resultado. Conserva el recuento junto al porcentaje y anota cuántas personas empezaron pero no llegaron al resultado.
+
+| Versión | Dispositivo | Vio el resultado | Primera decisión | Comentario |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+**En la presentación**, muestra un combate táctil, una pantalla de resultado y el salto a otra arena. Usa el vídeo de esa sesión, la tabla de observaciones y los resultados de `npm test`, `npm run build`, `npm run test:touch` y `npm run test:progression`. Presenta la prueba con ocho cuentas y la URL estable como evidencias separadas. A fecha de este cambio todavía no se han recogido observaciones de jugadores.
 
 ## Online mediante salas privadas
 

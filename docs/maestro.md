@@ -204,3 +204,10 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 La tienda y el selector presentan Guardamareas para Bronko y Farol Abisal para Rusty. Las hombreras, brazales y estandarte del primero y el casco con farol, peto y depósitos del segundo son geometría original vinculada al esqueleto en el cliente. Se pueden girar en el selector y probar gratis en práctica, incluso antes de desbloquear al luchador. La prueba no altera atributos, físicas, Fichas ni XP. El prototipo no registra compras ni equipamiento en partidas normales.
 
 Las victorias contra la IA guardan el mejor tiempo personal por modo y arena en el perfil local. La marca aparece al seleccionar la partida y en el resultado, incluso después de una derrota si ya había una victoria registrada. Los récords no cambian las recompensas existentes.
+
+
+## Resultado de ronda y controles táctiles · 0.6
+
+El final de partida muestra victoria, derrota o empate, un dato del modo y el tiempo de juego. En las rondas contra la IA se puede repetir o empezar en la siguiente arena con la misma selección desde el resultado. La pausa, los premios y las marcas personales conservan sus reglas.
+
+En pantallas táctiles hay una palanca analógica y botones que admiten dos dedos simultáneos. Teclado, mando y pantalla comparten el mismo formato de entrada. La pausa y la cancelación del gesto limpian la entrada activa. El [plan de entrega](entrega-y-lanzamiento.md#prueba-de-juego-y-evidencia-para-la-entrega) incluye una prueba con personas para medir la repetición voluntaria de rondas.

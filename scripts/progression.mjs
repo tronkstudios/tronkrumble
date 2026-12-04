@@ -52,9 +52,19 @@ try {
   await page.locator('#round-reward').waitFor();
   const earned = await saved();
   assert.ok(earned.xp >= 100 && earned.fichas >= 150);
-  console.log('Ronda completa y recompensa recibida.');
-  await page.locator('#back').click();
+  assert.equal(await page.locator('#round-summary dt').count(), 3);
+  assert.match(await page.locator('#round-summary').textContent(), /Tus eliminaciones/);
+  const next = page.locator('#next-arena');
+  assert.match(await next.textContent(), /Dársena de Ámbar/);
   await page.evaluate(() => window.fastRound = false);
+  await next.click();
+  await page.locator('#finish').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#round-arena').textContent(), 'Dársena de Ámbar');
+  assert.deepEqual(await saved(), earned);
+  await page.locator('#controls').click();
+  await page.locator('#leave-match').click();
+  await page.waitForFunction(() => !document.querySelector('#start').disabled);
+  console.log('Ronda completa, recompensa y cambio de arena desde el resultado comprobados.');
 
   await go('pass');
   assert.equal(await page.locator('#pass-tiers li').count(), 8);

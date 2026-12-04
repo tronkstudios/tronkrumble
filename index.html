@@ -173,6 +173,18 @@
         <div id="hud-roster" role="group" aria-label="Rivales"></div>
         <div id="hud-self" role="group" aria-label="Tu luchador"></div>
       </section>
+      <section id="touch-controls" aria-label="Controles táctiles" hidden>
+        <div id="touch-stick" role="group" aria-label="Palanca de movimiento"><span></span></div>
+        <div class="touch-actions" role="group" aria-label="Acciones de combate">
+          <button type="button" data-touch="guard">Bloqueo</button>
+          <button type="button" data-touch="parry">Parry</button>
+          <button type="button" data-touch="dodge">Esquiva</button>
+          <button type="button" data-touch="jab">Golpe</button>
+          <button type="button" data-touch="heavy">Fuerte</button>
+          <button type="button" data-touch="jump">Salto</button>
+          <button type="button" data-touch="sprint">Correr</button>
+        </div>
+      </section>
       <section id="training-hud" aria-label="Ejercicio defensivo" hidden>
         <div class="training-heading"><strong id="training-title"></strong><span id="training-count"></span></div>
         <div class="training-command"><kbd id="training-key"></kbd><strong id="training-cue"></strong></div>
@@ -195,10 +207,12 @@
           <p class="eyebrow">Fin de la partida</p>
           <h2 id="result"></h2>
           <p id="reason"></p>
+          <dl id="round-summary" hidden></dl>
           <p id="round-reward" hidden></p>
           <p id="round-record" role="status" hidden></p>
           <div class="result-actions">
             <button id="again" class="action" type="button">Revancha <span aria-hidden="true">↗</span></button>
+            <button id="next-arena" class="quiet" type="button" hidden>Otra arena</button>
             <button id="back" class="quiet" type="button">Volver al inicio</button>
           </div>
         </div>

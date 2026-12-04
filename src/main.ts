@@ -21,6 +21,7 @@ import { menuScreens, mountProgression, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, formatRecord, recordKey, type Profile } from './progression';
 import type { DefenseDrill } from './training';
 import { drillNames, mountTrainingHud } from './training-hud';
+import { mountTouchControls } from './touch-controls';
 import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
@@ -373,6 +374,8 @@ async function boot() {
     updateHelp();
   }
   const active = () => match && match.result === undefined && (network || (!launching && !bindings.open));
+  const touch = mountTouchControls(element('touch-controls'),
+    () => Boolean(active() && !bindings.open), action => { queued = action; });
   addEventListener('keydown', event => {
     if (event.code === 'F3') {
       if (introElement.hidden && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
@@ -403,6 +406,7 @@ async function boot() {
     keys.clear();
     queued = undefined;
     controllerInput = neutral;
+    touch.reset();
     if (match) match.fighters[seat].buffered = undefined;
   }
   const leaveMatch = element<HTMLButtonElement>('leave-match');
@@ -480,9 +484,11 @@ async function boot() {
     const action = queued;
     queued = undefined;
     const x = down('KeyD') - down('KeyA'), z = down('KeyS') - down('KeyW');
-    return { x: x || z ? x : controllerInput.x, z: x || z ? z : controllerInput.z,
-      guard: keys.has('KeyQ') || controllerInput.guard,
-      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || controllerInput.sprint, action };
+    const finger = touch.read();
+    const movement = x || z ? { x, z } : finger.x || finger.z ? finger : controllerInput;
+    return { x: movement.x, z: movement.z,
+      guard: keys.has('KeyQ') || controllerInput.guard || finger.guard,
+      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || controllerInput.sprint || finger.sprint, action };
   }
 
   const lineup = (player: FighterId) => [player, ...roster.filter(id => id !== player).slice(0, PARTY_SIZE - 1)];
@@ -532,6 +538,7 @@ async function boot() {
       finish.hidden = menu.hidden = true;
       element('controls').hidden = false;
       hud.hidden = false;
+      touch.setVisible(true);
       help.hidden = !practice || Boolean(drill);
       updateHelp();
       callout.dataset.tone = '';
@@ -590,6 +597,7 @@ async function boot() {
     disconnect();
     match?.world.free();
     match = undefined;
+    touch.setVisible(false);
     trainingHud.reset();
     objectiveArt?.dispose();
     objectiveArt = undefined;
@@ -704,12 +712,14 @@ async function boot() {
     const ticks = competition || objective ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
     element('clock').textContent = round.practice ? 'Libre' : String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-    element('round-info').textContent = round.practice ? (element('round-info').dataset.reset ?? 'R') + ' · Reiniciar' : objective
+    element('round-info').textContent = round.practice ? (touch.available ? 'Práctica' :
+      (element('round-info').dataset.reset ?? 'R') + ' · Reiniciar') : objective
       ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
       : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
     if (round.training) {
       const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
-      const bindings = { block: pad?.lt ?? 'Q', parry: pad?.lb ?? 'E', dodge: pad?.b ?? 'L' };
+      const bindings = touch.available ? { block: 'Bloqueo', parry: 'Parry', dodge: 'Esquiva' } :
+        { block: pad?.lt ?? 'Q', parry: pad?.lb ?? 'E', dodge: pad?.b ?? 'L' };
       trainingHud.update(round, bindings[round.training.drill]);
     }
     if (objective) {
@@ -731,20 +741,64 @@ async function boot() {
       if (football) announcedGoals = [blue, amber];
     }
   }
+  const nextArenaButton = element<HTMLButtonElement>('next-arena');
+  const arenaOrder = Object.keys(arenas) as ArenaId[];
+  function nextArena(current: ArenaId) {
+    return arenaOrder[(arenaOrder.indexOf(current) + 1) % arenaOrder.length];
+  }
+  nextArenaButton.onclick = () => {
+    if (!match || network || launching || finish.hidden) return;
+    const arena = nextArena(match.arena);
+    const ids = match.fighters.map(fighter => fighter.id);
+    const backButton = element<HTMLButtonElement>('back');
+    again.disabled = nextArenaButton.disabled = backButton.disabled = true;
+    void launch(ids, match.mode, arena).then(() => {
+      selectedArena = arena;
+      arenaSelect.value = arena;
+      element('arena-description').textContent = arenas[arena].description;
+      updateRecordTarget();
+    }).catch(error => {
+      console.error(error);
+      element('reason').textContent = 'No se pudo cargar la arena. Puedes reintentarlo.';
+    }).finally(() => { again.disabled = nextArenaButton.disabled = backButton.disabled = false; });
+  };
+
   function showResult(disconnected = false) {
     if (!match) return;
     const winner = match.result;
     const winnerName = winner == null ? '' : match.objective ? teamNames[teamOf(winner, match.fighters.length)] : match.fighters[winner].id;
     element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : winnerName.toUpperCase() + ' GANA';
     element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
-      : 'Fin de ' + modes[match.mode].name + '.';
+      : modes[match.mode].name + ' · ' + arenas[match.arena].name;
     const reward = element('round-reward');
     const record = element('round-record');
     reward.hidden = record.hidden = true;
+    const objective = match.objective;
+    const won = winner != null && (objective ? teamOf(winner, match.fighters.length) === teamOf(seat, match.fighters.length) : winner === seat);
+    const summary = element('round-summary');
+    summary.replaceChildren();
+    summary.hidden = disconnected;
+    nextArenaButton.hidden = disconnected || Boolean(network) || match.practice;
+    nextArenaButton.textContent = 'Ir a ' + arenas[nextArena(match.arena)].name;
+    if (!disconnected) {
+      const elapsedSeconds = Math.floor(match.tick * STEP);
+      const time = Math.floor(elapsedSeconds / 60) + ':' + String(elapsedSeconds % 60).padStart(2, '0');
+      const result = winner === null ? 'Empate' : won ? 'Victoria' : 'Derrota';
+      const [metric, value] = objective
+        ? [objective.mode === 'football' ? 'Goles' : 'Control', [...objective.points].map(points =>
+          objective.mode === 'hill' ? Math.floor(points * STEP) + ' s' : points).join(' – ')]
+        : ['Tus eliminaciones', String(match.fighters[seat].score)];
+      for (const [label, text] of [['Tu resultado', result], [metric, value], ['Duración', time]]) {
+        const cell = document.createElement('div'), term = document.createElement('dt'), data = document.createElement('dd');
+        term.textContent = label;
+        data.textContent = text;
+        cell.append(term, data);
+        summary.append(cell);
+      }
+    }
     if (!disconnected && !network && !match.practice && winner !== undefined && rewardedRound !== match) {
       const round = match;
       rewardedRound = round;
-      const won = winner !== null && (round.objective ? teamOf(winner, round.fighters.length) === teamOf(seat, round.fighters.length) : winner === seat);
       const key = recordKey(round.mode, round.arena);
       void profile.change({ kind: 'round', won, record: { key, ticks: round.tick } }).then(({ before, after }) => {
         if (match !== round || finish.hidden) return;
@@ -760,6 +814,7 @@ async function boot() {
     }
     again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
     finish.hidden = false;
+    touch.setVisible(false);
     help.hidden = true;
     again.focus();
   }
