@@ -4,6 +4,14 @@
 
 La práctica local permite ensayar combate contra un rival pasivo o rematar en Fútbol, con reinicio mediante R. El HUD muestra resistencia y reduce los avisos y la sacudida de impactos lejanos. Las entradas humanas se retienen siete pasos durante la recuperación. Consulta la [comparativa y las prioridades de mejora](auditoria-jugabilidad.md).
 
+## Entrenamiento defensivo y pausa · 3 de diciembre de 2026
+
+Inicio permite elegir ejercicios de bloqueo, parry o esquiva en cualquiera de las cinco arenas. El rival alterna golpes rápidos y fuertes con distintos tiempos de aviso. Un anillo bajo el rival, la barra del ejercicio y una señal sonora marcan el momento de defenderse. El marcador distingue aciertos e intentos. El ejercicio identifica entradas tempranas o tardías y devuelve a ambos luchadores a la situación inicial entre ataques. Las ventanas de parry y esquiva se comparten con el combate de partida.
+
+El menú de pausa de la versión con pase de batalla permite reanudar, reiniciar o salir de las partidas locales. El reinicio conserva luchador, modo, arena y ejercicio. Las sesiones online mantienen la simulación activa cuando se consultan los controles. Las partidas muestran las teclas en el diálogo de controles y los ejercicios de práctica incluyen sus indicaciones en pantalla.
+
+Pasaron las 44 pruebas de simulación y la compilación. En Chromium se comprobaron los tres ejercicios, la pausa, la reanudación, el reinicio, la navegación con mando y una partida completa de Supervivencia en Dársena de Ámbar. Se regeneraron las capturas y se comprobaron los hashes de los 25 archivos originales.
+
 ## Fútbol y Rey de la Colina
 
 Los dos modos por equipos tienen cuatro luchadores por lado y se juegan en las cinco arenas. Ambos admiten reapariciones y una ronda de hasta 150 segundos. La victoria al final del tiempo favorece al equipo con mayor puntuación y el empate se conserva cuando ambos puntúan igual.

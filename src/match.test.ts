@@ -377,3 +377,80 @@ test('practice spawns safely on all maps, keeps the rival passive and has no res
     assert.equal(match.fighters.length, 1);
   } finally { match.world.free(); }
 });
+
+test('defensive drills teach real parries, blocks and dodges on every arena', () => {
+  for (const arena of Object.keys(arenas) as ArenaId[]) {
+    for (const drill of ['parry', 'block', 'dodge'] as const) {
+      const match = new Match(['bur', 'pico'], 'score', arena, true, drill);
+      try {
+        const training = match.training!;
+        const [player, rival] = match.fighters;
+        step(match, training.until);
+        assert.equal(training.phase, 'telegraph');
+        assert.equal(training.attack, 'heavy');
+        assert.ok(training.impact! > training.started);
+        const impact = training.impact!;
+        const evaluateAt = training.until;
+        const defense = drill === 'dodge' ? { ...act('dodge'), z: 1 } : act('parry');
+        while (match.tick < evaluateAt) {
+          const next = match.tick + 1;
+          match.step([drill === 'block' && next >= impact - 5 ? guard : next === impact - 4 ? defense : neutral]);
+        }
+        assert.equal(training.outcome, 'success', arena + '/' + drill);
+        assert.equal(training.attempts, 1);
+        assert.equal(training.successes, 1);
+        assert.equal(player.hp, 100);
+        assert.ok(player.stamina < 100);
+        assert.ok(match.events.some(event => event.kind === drill));
+        if (drill === 'parry') assert.equal(rival.move?.kind, 'hurt');
+      } finally { match.world.free(); }
+    }
+  }
+});
+
+test('defensive practice distinguishes early, late and absent parries and resets the arena', () => {
+  for (const feedback of ['early', 'late', 'miss'] as const) {
+    const match = new Match(['bur', 'pico'], 'score', 'dock', true, 'parry');
+    try {
+      const training = match.training!;
+      const [player, rival] = match.fighters;
+      step(match, training.until);
+      const impact = training.impact!;
+      const evaluateAt = training.until;
+      const press = feedback === 'early' ? impact - 13 : feedback === 'late' ? impact + 2 : -1;
+      while (match.tick < evaluateAt) match.step([match.tick + 1 === press ? act('parry') : neutral]);
+      assert.equal(training.outcome, feedback);
+      assert.equal(training.attempts, 1);
+      assert.equal(training.successes, 0);
+      assert.equal(player.hp, 100 - attackSpec('heavy', rival.id).damage);
+      const resetAt = training.until;
+      step(match, resetAt - match.tick);
+      assert.equal(training.phase, 'ready');
+      assert.equal(player.hp, 100);
+      assert.equal(player.stamina, 100);
+      assert.equal(player.spawnShield, 0);
+      assert.ok(player.body.isEnabled());
+      assert.ok(Math.abs(player.body.translation().x + .87) < .02);
+      step(match, training.until - match.tick);
+      assert.equal(training.phase, 'telegraph');
+      assert.equal(training.attack, 'jab');
+      assert.equal(match.result, undefined);
+    } finally { match.world.free(); }
+  }
+});
+
+test('releasing a guard before impact is early and attack input stays out of defensive practice', () => {
+  const match = new Match(['bur', 'pico'], 'score', 'turbine', true, 'block');
+  try {
+    const training = match.training!;
+    const [player] = match.fighters;
+    step(match, training.until);
+    match.step([act('jab')]);
+    assert.equal(player.move, undefined);
+    const impact = training.impact!;
+    const evaluateAt = training.until;
+    while (match.tick < evaluateAt) match.step([match.tick < impact - 1 ? guard : neutral]);
+    assert.equal(training.outcome, 'early');
+    assert.ok(player.hp < 100);
+  } finally { match.world.free(); }
+});

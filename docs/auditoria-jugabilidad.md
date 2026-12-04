@@ -15,10 +15,12 @@ Revisión del 2 de diciembre de 2026. La comparación usa documentación oficial
 - La cámara reacciona a impactos cercanos. Los avisos de combate son más pequeños y el audio se sitúa respecto al jugador. Gol y comienzo mantienen sus avisos de ronda.
 - El selector ofrece práctica local en los cinco mapas. Con Fútbol seleccionado, abre un campo vacío con el balón. Con los otros modos, abre un duelo con un rival pasivo. R reinicia el ejercicio. La práctica queda fuera del marcador competitivo y admite repetir el ejercicio sin límite de tiempo.
 
+- El entrenamiento defensivo usa ataques rápidos y fuertes reales. Su aviso muestra cuándo pulsar, señala si se actuó pronto o tarde y repone automáticamente cada intento.
+- La pausa permite reanudar y reiniciar las partidas locales. La ayuda de teclas queda disponible durante la práctica y en el diálogo de controles.
+
 ## Mejoras pendientes por prioridad
 
 1. Validar el mando físico en Windows y Steam Deck. Integrar entrada de texto nativa y reasignación de controles antes de anunciar plena compatibilidad.
-2. Entrenamiento defensivo. Dar al rival de práctica patrones de ataque y mostrar las ventanas de impacto y parry para explicar qué pulsación falló.
-3. Prueba online real. Medir a ocho jugadores, reconexión y latencia entre regiones. La práctica local reduce la entrada inicial, y el rendimiento competitivo depende de una simulación autoritativa alojada.
+2. Prueba online real. Medir a ocho jugadores, reconexión y latencia entre regiones. La práctica local reduce la entrada inicial, y el rendimiento competitivo depende de una simulación autoritativa alojada.
 
 La cobertura incluye una pulsación tardía y otra fuera de la ventana, práctica en los cinco mapas, rival pasivo y práctica que continúa después del límite de una ronda. Playwright comprueba que la resistencia baja con la esquiva, R repone la situación inicial y K mueve el balón en la práctica del Observatorio.

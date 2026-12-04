@@ -2,7 +2,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { arenaSteering, arenaSupports, dock, dockFloors, footprints, type ArenaId } from './arenas';
 import { fields, HILL_RADIUS, Objective } from './objectives';
 import { isTeamMode, teamOf } from './rules';
-import { attackSpec, BODY_HEIGHT, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPAWN_SHIELD_TICKS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
+import { DefenseTraining, type DefenseDrill } from './training';
+import { attackSpec, BODY_HEIGHT, defenseWindow, hitOutcome, inArc, MAX_HP, profiles, RADIUS, SPAWN_SHIELD_TICKS, SPRINT_MULTIPLIER, STEP, WALK_MULTIPLIER, scoreResult, survivalResult, type ModeId, type Action, type Attack, type FighterId } from './rules';
 
 export type Point = { x: number; y: number; z: number };
 export type MoveInput = { x: number; z: number; guard: boolean; sprint?: boolean; action?: Attack | 'dodge' | 'parry' | 'jump' };
@@ -36,17 +37,19 @@ export class Match {
   readonly floors: RAPIER.Collider[];
   readonly fighters: Fighter[];
   readonly objective?: Objective;
+  readonly training?: DefenseTraining;
   readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack }[] = [];
   tick = 0;
   result: number | null | undefined;
   private readonly botDecision: number[] = [];
 
   constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine',
-    readonly practice = false) {
+    readonly practice = false, drill?: DefenseDrill) {
     this.world.timestep = STEP;
     this.floors = this.createFloors();
     if (isTeamMode(mode)) this.objective = new Objective(mode, arena, this.world);
     this.fighters = ids.map((id, index) => this.spawn(id, index, ids.length));
+    if (drill && practice && !this.objective && ids.length === 2) this.training = new DefenseTraining(drill);
   }
 
   private createFloors() {
@@ -193,8 +196,8 @@ export class Match {
       const dx = y.x - point.x, dz = y.z - point.z, distance = Math.hypot(dx, dz);
       if (distance > spec.reach || Math.abs(y.y - point.y) > 1.22 || !inArc(dx, dz, f.angle, spec.arc)) return [];
       const defenseAge = this.tick - (other.move?.since ?? 0);
-      if (other.move?.kind === 'dodge' && defenseAge >= 1 && defenseAge < 12) return [];
-      const defense = other.move?.kind === 'parry' && defenseAge >= 1 && defenseAge <= 9
+      if (other.move?.kind === 'dodge' && defenseAge >= 1 && defenseAge <= defenseWindow.dodge) return [];
+      const defense = other.move?.kind === 'parry' && defenseAge >= 1 && defenseAge <= defenseWindow.parry
         ? 'parry' : other.guard ? 'block' : 'none';
       return [{ f, other, move: move.kind as Attack, spec, dx, dz, distance, outcome: hitOutcome(
         move.kind as Attack, inArc(-dx, -dz, other.angle, .12), defense, other.stamina) }];
@@ -206,6 +209,7 @@ export class Match {
 
   private resolve(hit: NonNullable<ReturnType<Match['attack']>>) {
     const { f, other, move, spec, dx, dz, distance, outcome } = hit;
+    if (this.training && f === this.fighters[1] && other === this.fighters[0]) this.training.trackContact(outcome);
     if (outcome === 'parry') {
       f.move = { kind: 'hurt', since: this.tick, ends: this.tick + 31 };
       f.lockedUntil = this.tick + 31;
@@ -331,18 +335,43 @@ export class Match {
       respawnAt: 0, lastHit: undefined, buffered: undefined });
   }
 
+  private trainingInputs(input: MoveInput = neutral): readonly [MoveInput, MoveInput] {
+    const training = this.training!;
+    if (training.advance(this.tick, this.fighters[1].id)) {
+      this.fighters.forEach((fighter, index) => {
+        this.place(fighter, this.spawnPoint(index, this.fighters.length));
+        fighter.spawnShield = 0;
+        fighter.score = 0;
+      });
+    }
+    if (training.phase === 'result') return [neutral, neutral];
+    const action = input.action === 'dodge' || input.action === 'parry' ? input.action : undefined;
+    training.trackInput(this.tick, input.guard, action);
+    // During preparation capture early inputs without letting them change the starting distance.
+    const defense = training.phase === 'ready' ? undefined : action;
+    const movement = defense === 'dodge' ? input : neutral;
+    return [
+      { x: movement.x, z: movement.z, guard: input.guard, action: defense },
+      { ...neutral, action: training.attackAt(this.tick) },
+    ];
+  }
+
   step(first: MoveInput | readonly (MoveInput | undefined)[], second?: MoveInput) {
     if (this.result !== undefined) return;
     this.tick++;
-    const inputs = Array.isArray(first) ? first : [first as MoveInput, second];
+    const supplied = Array.isArray(first) ? first : [first as MoveInput, second];
+    const inputs = this.training ? this.trainingInputs(supplied[0]) : supplied;
     this.fighters.forEach((f, index) => {
       if (this.mode !== 'survival' && f.eliminated && this.tick >= f.respawnAt) this.respawn(f, index);
       const rival = this.nearest(f, index);
       const input = inputs[index];
       this.prepare(f, rival, input ?? (this.practice ? neutral : this.bot(index, rival)), input !== undefined);
     });
+    const playerMove = this.fighters[0]?.move;
+    if (this.training && playerMove?.kind === 'dodge' && playerMove.since === this.tick) this.training.trackDodge(this.tick);
     const candidates = this.fighters.map((fighter, index) => this.attack(fighter, index));
     for (const hit of candidates) if (hit) this.resolve(hit);
+    this.training?.finishAttempt(this.tick);
     const oldBall = this.objective?.ball?.translation();
     this.world.step();
     for (const f of this.fighters) {

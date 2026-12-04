@@ -94,7 +94,10 @@ dialog { width: min(34rem,calc(100% - 2rem)); color: var(--text); background: li
 dialog::backdrop { background: #090e20cb; }
 .bindings-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .bindings-head h2 { font: 800 italic 2.1rem/1 var(--display); margin: 0; text-transform: uppercase; }
-#leave-match { display: block; margin: .85rem 0 0 auto; }
+.pause-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .55rem; margin-top: .8rem; }
+.pause-actions:not(:has(> :not([hidden]))) { display: none; }
+.pause-actions:has(> :not([hidden])) { border-top: 1px solid var(--line); padding-top: .8rem; }
+#pause-error { color: #ffcab9; margin: .65rem 0 0; }
 table { width: 100%; border-collapse: collapse; margin-top: .65rem; font-size: .875rem; }
 th, td { padding: .43rem .30rem; text-align: left; border-bottom: 1px solid var(--line); }
 thead th { color: var(--mint); }
@@ -216,7 +219,7 @@ kbd { font: inherit; border: 1px solid var(--line); background: #2a395c; padding
 #modes input:focus-visible + span { outline: 2px solid #eaf6ff; outline-offset: 2px; }
 .queue-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .8rem; }
 .queue-actions #start { grid-column: 1 / -1; grid-row: 1; margin: 0 0 .22rem; font-size: clamp(1.05rem, 1.65vw, 1.45rem); padding-inline: .58rem; }
-.queue-actions .quiet { min-height: 41px; padding-inline: .36rem; }
+.queue-actions .quiet { min-height: 41px; padding-inline: .36rem; grid-column: 1 / -1; }
 .in-match .masthead { min-height: 57px; padding-block: .56rem; }
 #hud { position: fixed; top: 64px; inset-inline: clamp(.65rem,3vw,3rem); pointer-events: none; }
 .round {
@@ -292,7 +295,8 @@ kbd { font: inherit; border: 1px solid var(--line); background: #2a395c; padding
   #hud { top: 64px; }
   #hud-roster { grid-template-columns: repeat(4,minmax(0,1fr)); width: min(100%,550px); gap: .25rem; }
   .hud-card { grid-template-columns: clamp(23px,6vw,36px) minmax(0,1fr); gap: .24rem; padding: .18rem; }
-  #hud-self { bottom: 3.8rem; }
+  #hud-self { bottom: .85rem; }
+  .in-match:has(#help:not([hidden])) #hud-self { bottom: 3.8rem; }
   #callout { top: clamp(194px,31vh,230px); }
 }
 @media (max-width: 390px) {
@@ -463,3 +467,37 @@ body[data-frame]:not([data-frame=standard]) :is(#fighter-preview,.hud-card[data-
 }
 
 body:is([data-screen=pass], [data-screen=shop], [data-screen=options]) #view canvas { visibility: hidden; }
+
+/* Defensive practice */
+.practice-picker {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .42rem .55rem;
+  margin-top: .85rem; border-top: 1px solid var(--line); padding-top: .66rem; align-items: end;
+}
+.practice-picker label { align-self: center; }
+.practice-picker select { margin: 0; min-height: 38px; }
+.practice-picker button { min-height: 38px; grid-column: 1 / -1; }
+#training-hud {
+  --signal: #ffcf95; --timing: 0%; --window: 100%;
+  position: fixed; z-index: 1; bottom: clamp(.85rem,3vh,1.6rem); right: clamp(.75rem,4vw,3rem);
+  width: min(335px,calc(100% - 1.5rem)); padding: .6rem .8rem .63rem; pointer-events: none;
+  border: 1px solid #d5bdab69; border-left: 3px solid var(--signal); border-radius: 6px 6px 15px 6px;
+  background: linear-gradient(140deg,#332a39f7,#192936f7); box-shadow: 0 7px 24px #0f142376;
+}
+#training-hud[data-cue=window], #training-hud[data-result=success] { --signal: #9af9db; }
+#training-hud[data-cue=impact], #training-hud[data-result=early], #training-hud[data-result=late],
+#training-hud[data-result=miss] { --signal: #ffc0ad; }
+.training-heading { display: flex; justify-content: space-between; gap: .6rem; align-items: baseline; }
+#training-title { color: #faf2ef; font: 800 italic 1.1rem/1.05 var(--display); text-transform: uppercase; }
+#training-count { color: #e3d6e0; font-size: .73rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.training-command { display: flex; align-items: center; gap: .46rem; margin-block: .35rem; }
+#training-key { min-width: 1.85rem; color: var(--signal); text-align: center; font-size: .75rem; font-weight: 800; }
+#training-cue { color: var(--signal); font: 800 italic 1.45rem/.95 var(--display); text-transform: uppercase; }
+.training-timing { position: relative; height: 6px; border-radius: 3px; overflow: hidden; background: #101927; }
+.training-timing i { position: absolute; inset: 0 auto 0 0; width: var(--timing); background: var(--signal); }
+.training-timing b { position: absolute; inset: 0 0 0 var(--window); border-left: 1px solid #b8ffed; background: #a0fbe759; }
+.training-timing b[hidden] { display: none; }
+#training-message { min-height: 1.1em; margin: .34rem 0 0; color: #eee3e7; font-size: .79rem; }
+@media (max-width: 650px) {
+  #training-hud { top: 162px; bottom: auto; right: 50%; transform: translateX(50%); }
+  .practice-picker button { padding-inline: .48rem; }
+}

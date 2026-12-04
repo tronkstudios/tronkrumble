@@ -99,14 +99,33 @@ try {
       await state.filter({ hasText: /Reapareces/ }).waitFor();
       await state.filter({ hasText: /Protección/ }).waitFor();
       assert.equal(await page.locator('#hud-self .hud-health').getAttribute('aria-valuenow'), '100');
+      await page.locator('#controls').click();
+      const paused = await page.evaluate(() => window.rumbleInspect());
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await page.evaluate(() => window.rumbleInspect().tick), paused.tick);
+      await page.locator('#resume-match').click();
+      await page.keyboard.down('d');
+      await page.waitForFunction(point => {
+        const next = window.rumbleInspect().positions[0];
+        return Math.hypot(next.x - point.x, next.z - point.z) > .12;
+      }, paused.positions[0]);
+      await page.keyboard.up('d');
+      await page.locator('#controls').click();
+      const previousTick = await page.evaluate(() => window.rumbleInspect().tick);
+      await page.locator('#restart-match').click();
+      await page.waitForFunction(tick => {
+        const state = window.rumbleInspect();
+        return state.tick < tick && state.fighters?.length === 8 && state.arena === 'dock';
+      }, previousTick);
+      assert.equal(await page.locator('#hud-self .hud-health').getAttribute('aria-valuenow'), '100');
     }
   }
   await page.setViewportSize({width: 390, height: 740});
   const narrowSelf = await page.locator('#hud-self').boundingBox();
   const narrowRivals = await page.locator('#hud-roster').boundingBox();
-  const help = await page.locator('#help').boundingBox();
+  assert.equal(await page.locator('#help').isVisible(), false);
   assert.ok(narrowRivals.x >= 0 && narrowRivals.x + narrowRivals.width <= 390);
-  assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && help.y >= narrowSelf.y + narrowSelf.height);
+  assert.ok(narrowSelf.y >= narrowRivals.y + narrowRivals.height && narrowSelf.y + narrowSelf.height <= 740);
   if (output) await page.screenshot({path: output + '/hud-compacto.png'});
   if (process.env.PLAY_TO_RESULT) {
     await page.setViewportSize({width: 740, height: 540});
@@ -117,6 +136,8 @@ try {
     await page.locator('#finish').waitFor({ state: 'visible', timeout: 300000 });
     assert.match(await page.locator('#result').textContent(), /GANA|EMPATE/);
     assert.ok(await page.evaluate(() => window.rumbleInspect().arena === 'dock' && window.rumbleInspect().alive <= 1));
+    await page.locator('#round-reward').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#round-reward').textContent(), /\+\d+ Fichas/);
     console.log('Supervivencia completada en Dársena de Ámbar.');
   }
   assert.deepEqual(errors, []);

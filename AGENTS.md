@@ -33,7 +33,7 @@ La ambientación editable de Dársena está en `art/arenas/darsena-ambar-arte.bl
 
 Los retratos del selector y de las barras se exportan desde las ilustraciones 2D de `art/portraits` con `npm run portraits`. Conserva la tarjeta propia separada de las siete rivales y verifica la legibilidad de ambas en escritorio y formato estrecho. El menú prescinde de subtítulos promocionales.
 
-La práctica es una sesión local independiente del lobby. Comprueba el reinicio, la resistencia y los remates con `npm run test:practice`. Conserva la duración de la retención de acciones en pasos de simulación.
+La práctica es una sesión local independiente del lobby. Comprueba el reinicio, la resistencia y los remates con `npm run test:practice`. Conserva la duración de la retención de acciones en pasos de simulación. Ejecuta `npm run test:training` para comprobar los aciertos y errores de defensa con Playwright. Conserva las ventanas de defensa en `src/rules.ts` y la lógica de los ejercicios aislada de la red.
 
 ## Controles de mando
 

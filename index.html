@@ -57,10 +57,19 @@
           <div class="queue-actions">
             <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
             <button id="online" type="button" class="quiet">Jugar online</button>
+          </div>
+          <div class="practice-picker">
+            <label for="training-select">Entrenamiento</label>
+            <select id="training-select">
+              <option value="">Combate libre</option>
+              <option value="block">Bloqueo</option>
+              <option value="parry">Parry</option>
+              <option value="dodge">Esquiva</option>
+            </select>
             <button id="practice" type="button" class="quiet" disabled>Practicar combate</button>
           </div>
           <p id="play-status" role="status"></p>
-          <p class="controller-hint"><kbd data-pad-key="a">A</kbd> elegir · En Arena, ←/→ cambia el mapa</p>
+          <p class="controller-hint"><kbd data-pad-key="a">A</kbd> elegir · ←/→ cambia el mapa o ejercicio</p>
         </section>
         </section>
 
@@ -148,6 +157,12 @@
         <div id="hud-roster" role="group" aria-label="Rivales"></div>
         <div id="hud-self" role="group" aria-label="Tu luchador"></div>
       </section>
+      <section id="training-hud" aria-label="Ejercicio defensivo" hidden>
+        <div class="training-heading"><strong id="training-title"></strong><span id="training-count"></span></div>
+        <div class="training-command"><kbd id="training-key"></kbd><strong id="training-cue"></strong></div>
+        <div class="training-timing" aria-hidden="true"><i></i><b></b></div>
+        <p id="training-message" role="status"></p>
+      </section>
       <div id="callout" aria-hidden="true"></div>
       <p id="help" hidden></p>
 
@@ -184,7 +199,7 @@
       <dialog id="bindings" aria-labelledby="bindings-title">
         <form method="dialog" class="bindings-head">
           <h2 id="bindings-title">Controles</h2>
-          <button class="quiet" type="submit">Cerrar</button>
+          <button id="resume-match" class="quiet" type="submit">Cerrar</button>
         </form>
         <table>
           <thead><tr><th>Acción</th><th>Teclado</th><th>Mando</th></tr></thead>
@@ -201,7 +216,11 @@
             <tr><th>Reiniciar práctica</th><td><kbd>R</kbd></td><td><kbd data-pad-key="reset">Vista</kbd></td></tr>
           </tbody>
         </table>
-        <button id="leave-match" class="quiet" type="button" hidden>Salir de la partida</button>
+        <div class="pause-actions">
+          <button id="restart-match" class="quiet" type="button" hidden>Reiniciar partida</button>
+          <button id="leave-match" class="quiet" type="button" hidden>Salir de la partida</button>
+        </div>
+        <p id="pause-error" role="status" hidden></p>
       </dialog>
     </div>
 

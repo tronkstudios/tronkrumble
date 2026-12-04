@@ -116,3 +116,12 @@ export function punchScreen() {
     grain(context, spread, t + delay, voice).onended = () => spread.disconnect();
   }
 }
+
+export function drillSound(cue: 'ready' | 'window' | 'success' | 'miss') {
+  if (!context || context.state !== 'running' || muted) return;
+  const notes: Record<typeof cue, Voice['body']> = {
+    ready: [345, 570, .11, .13], window: [740, 985, .10, .17],
+    success: [736, 1320, .20, .18], miss: [304, 210, .16, .11],
+  };
+  tone(context, master, context.currentTime, notes[cue]);
+}

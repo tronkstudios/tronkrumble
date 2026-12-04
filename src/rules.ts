@@ -10,6 +10,7 @@ export const WALK_MULTIPLIER = .49;
 export const SPRINT_MULTIPLIER = 1.28;
 export const MAX_HP = 100;
 export const BODY_HEIGHT = .94;
+export const defenseWindow = { parry: 9, dodge: 11 } as const;
 
 export const profiles: Record<FighterId, { label: string; speed: number; reach: number; rhythm: number; force: number }> = {
   bronko: { label: 'Martillazo', speed: 5.2, reach: 1.02, rhythm: 1.08, force: 1.10 },

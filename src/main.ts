@@ -17,6 +17,8 @@ import { createOpening } from './opening';
 import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { menuScreens, mountProgression, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, type Profile } from './progression';
+import type { DefenseDrill } from './training';
+import { drillNames, mountTrainingHud } from './training-hud';
 import { installFrame, snapshot } from './wire';
 
 function element<E extends HTMLElement>(id: string) { return document.getElementById(id) as E; }
@@ -105,6 +107,8 @@ async function boot() {
   const buyFighter = element<HTMLButtonElement>('unlock-fighter');
   let mode: ModeId = 'survival';
   const practiceButton = element<HTMLButtonElement>('practice');
+  const drillSelect = element<HTMLSelectElement>('training-select');
+  const trainingHud = mountTrainingHud(element('training-hud'));
   let selectedArena: ArenaId = 'turbine';
   let loadId = 0, messageTime = 0, finishTime = 0, shake = 0;
   let previewReady = false, launching = false, previewClip = 'idle', wasOpening = false;
@@ -136,11 +140,17 @@ async function boot() {
     rosterPanel.append(card);
     return card;
   });
+  function updatePracticeChoice() {
+    const chosenDrill = drillSelect.value as DefenseDrill | '';
+    drillSelect.options[0].text = mode === 'football' ? 'Remates' : 'Combate libre';
+    practiceButton.textContent = chosenDrill ? 'Empezar ejercicio' : mode === 'football' ? 'Practicar remates' : 'Practicar combate';
+  }
+  drillSelect.onchange = updatePracticeChoice;
   document.querySelectorAll<HTMLInputElement>('#modes input').forEach(button => {
     button.onchange = () => {
       if (!button.checked) return;
       mode = button.value as ModeId;
-      practiceButton.textContent = mode === 'football' ? 'Practicar remates' : 'Practicar combate';
+      updatePracticeChoice();
     };
   });
   for (const [id, info] of Object.entries(arenas)) arenaSelect.add(new Option(info.name, id));
@@ -242,7 +252,7 @@ async function boot() {
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
     onlineButton.disabled = disabled;
-    arenaSelect.disabled = disabled;
+    arenaSelect.disabled = drillSelect.disabled = disabled;
     refreshStartButtons(disabled);
     document.querySelectorAll<HTMLInputElement>('#modes input').forEach(option => { option.disabled = disabled; });
   }
@@ -317,7 +327,7 @@ async function boot() {
     });
     updateHelp();
   }
-  const active = () => match && match.result === undefined && (network || !bindings.open);
+  const active = () => match && match.result === undefined && (network || (!launching && !bindings.open));
   addEventListener('keydown', event => {
     if (!event.metaKey && !event.ctrlKey && !event.altKey) setInputDevice('keyboard');
     if (event.code === 'Escape' && active() && !bindings.open && !event.repeat) {
@@ -344,8 +354,29 @@ async function boot() {
     if (match) match.fighters[seat].buffered = undefined;
   }
   const leaveMatch = element<HTMLButtonElement>('leave-match');
-  element('controls').onclick = () => { clearInput(); leaveMatch.hidden = !match; bindings.showModal(); };
-  element('show-controls').onclick = () => element('controls').click();
+  const restartMatch = element<HTMLButtonElement>('restart-match');
+  const pauseError = element('pause-error');
+  function openControls() {
+    if (launching || bindings.open) return;
+    clearInput();
+    leaveMatch.hidden = !match;
+    restartMatch.hidden = !match || Boolean(network) || match.result !== undefined;
+    restartMatch.textContent = match?.practice ? 'Reiniciar práctica' : 'Reiniciar partida';
+    element('resume-match').textContent = match ? 'Reanudar' : 'Cerrar';
+    element('bindings-title').textContent = match && !network ? 'Pausa' : 'Controles';
+    pauseError.hidden = true;
+    bindings.showModal();
+  }
+  element('controls').onclick = openControls;
+  element('show-controls').onclick = openControls;
+  bindings.addEventListener('close', () => {
+    if (match && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  restartMatch.onclick = () => {
+    if (!match || network || match.result !== undefined) return;
+    bindings.close();
+    start(true);
+  };
   leaveMatch.onclick = () => { bindings.close(); void back(Boolean(network)); };
   addEventListener('blur', clearInput);
   addEventListener('pointerdown', () => setInputDevice('keyboard'));
@@ -415,7 +446,8 @@ async function boot() {
     network = undefined;
     roomCode = undefined;
   }
-  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby, practice = false) {
+  async function launch(ids: FighterId[], gameMode: ModeId, arena: ArenaId, online?: Lobby,
+    practice = false, drill?: DefenseDrill) {
     if (launching) return;
     launching = true;
     blockSelection(true);
@@ -434,7 +466,8 @@ async function boot() {
       network = connection;
       roomCode = online?.code;
       seat = online?.you ?? 0;
-      match = new Match(ids, gameMode, arena, practice);
+      match = new Match(ids, gameMode, arena, practice, drill);
+      trainingHud.reset();
       rewardedRound = undefined;
       objectiveArt?.dispose();
       objectiveArt = match.objective ? createObjectiveArt(match.objective) : undefined;
@@ -446,7 +479,8 @@ async function boot() {
       document.body.classList.add('in-match');
       finish.hidden = menu.hidden = true;
       element('controls').hidden = false;
-      hud.hidden = help.hidden = false;
+      hud.hidden = false;
+      help.hidden = !practice || Boolean(drill);
       updateHelp();
       callout.dataset.tone = '';
       callout.removeAttribute('data-small');
@@ -471,12 +505,20 @@ async function boot() {
     if ((!again && (!previewReady || viewed !== chosen || screen !== 'home')) || launching) return;
     void unlock();
     const selected = again ? match?.mode ?? mode : mode;
-    const gameMode = practice && selected !== 'football' ? 'score' : selected;
+    const chosenDrill = (drillSelect.value || undefined) as DefenseDrill | undefined;
+    const runDrill = again ? match?.training?.drill : chosenDrill;
+    const drill = practice ? runDrill : undefined;
+    const gameMode = practice && (drill || selected !== 'football') ? 'score' : selected;
     const fighter = again && match ? match.fighters[seat].id : chosen;
     const fighters = lineup(fighter).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
-    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined, practice).catch(error => {
+    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined, practice, drill).catch(error => {
       console.error(error);
-      playStatus.textContent = 'No se pudo cargar la partida. Puedes reintentar.';
+      const message = 'No se pudo cargar la partida. Puedes reintentar.';
+      if (again && match && match.result === undefined) {
+        openControls();
+        pauseError.textContent = message;
+        pauseError.hidden = false;
+      } else playStatus.textContent = message;
     });
   }
   startButton.onclick = () => start();
@@ -485,6 +527,7 @@ async function boot() {
     disconnect();
     match?.world.free();
     match = undefined;
+    trainingHud.reset();
     objectiveArt?.dispose();
     objectiveArt = undefined;
     showModels([]);
@@ -566,7 +609,8 @@ async function boot() {
     });
     element('hud-self').replaceChildren(players[seat].card);
     element('hud-roster').replaceChildren(...players.filter((_, i) => i !== seat).map(p => p.card));
-    element('round-mode').textContent = round.practice ? round.objective ? 'Práctica de remates' : 'Práctica de combate' : modes[round.mode].name;
+    element('round-mode').textContent = round.training ? drillNames[round.training.drill]
+      : round.practice ? round.objective ? 'Práctica de remates' : 'Práctica de combate' : modes[round.mode].name;
     element('round-arena').textContent = arenas[match!.arena].name;
   }
   function updateHud() {
@@ -600,6 +644,11 @@ async function boot() {
     element('round-info').textContent = round.practice ? (element('round-info').dataset.reset ?? 'R') + ' · Reiniciar' : objective
       ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
       : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
+    if (round.training) {
+      const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
+      const bindings = { block: pad?.lt ?? 'Q', parry: pad?.lb ?? 'E', dodge: pad?.b ?? 'L' };
+      trainingHud.update(round, bindings[round.training.drill]);
+    }
     if (objective) {
       const [blue, amber] = objective.points;
       const football = objective.mode === 'football';
@@ -655,7 +704,7 @@ async function boot() {
       if (distance < 12) sound(event.kind, dx);
       const message = messages[event.kind];
       const nearby = distance < 5;
-      if (message && nearby) {
+      if (message && nearby && !match?.training) {
         callout.textContent = message;
         callout.dataset.tone = event.kind === 'block' || event.kind === 'parry' ? 'defense' : '';
         callout.setAttribute('data-small', '');
@@ -750,7 +799,7 @@ async function boot() {
     const sin = .54, cos = Math.sqrt(1 - sin * sin);
     const fov = Math.tan(T.MathUtils.degToRad(camera.fov / 2));
     const clearance = round.arena === 'turbine' ? 0 : round.arena === 'dock' ? .9 : 3.8;
-    let distance = 14.5 + clearance * wide;
+    let distance = round.training ? 10.1 : 14.5 + clearance * wide;
     for (const point of group) {
       const dx = point.x - target.x, dy = point.y + .2 - target.y, dz = point.z - target.z;
       const depth = dy * sin + dz * cos;
@@ -821,9 +870,12 @@ async function boot() {
         const ring = rings[index];
         ring.position.set(smooth.x, .026, smooth.z);
         ring.visible = f.grounded && !f.eliminated;
+        const signal = match!.training && index !== seat && match!.training.phase === 'telegraph';
         const color = match!.objective ? teamColors[teamOf(index, models.length)] : index === seat ? 0xffe09b : 0xe18b66;
-        ring.material.color.setHex(f.spawnShield > match!.tick ? 0xdeffff : color);
-        ring.material.opacity = index === seat || f.guard ? .95 : .56;
+        const cueColor = trainingHud.cue === 'window' ? 0x9af9db : 0xffca88;
+        ring.material.color.setHex(signal ? cueColor : f.spawnShield > match!.tick ? 0xdeffff : color);
+        ring.material.opacity = signal || index === seat || f.guard ? .95 : .56;
+        ring.scale.setScalar(signal ? 1.65 : 1);
         model.skeleton.visible = model.root.visible && inspection && bones.checked;
       });
     } else {
@@ -850,7 +902,7 @@ async function boot() {
       glove.project(camera);
       opening.trackImpact(glove.x * .5 + .5, .5 - glove.y * .5);
     }
-    if (shake > 0) {
+    if (shake > 0 && dt > 0) {
       camera.rotateZ(Math.sin(performance.now() * .072) * shake * .07);
       shake = Math.max(0, shake - dt);
     }
@@ -869,7 +921,8 @@ async function boot() {
       if (active()) {
         if (network && !network.host) advanceRemote();
         else {
-          accumulator += Math.min(.25, wall);
+          // Keep the drill's brief input window visible at low render frame rates.
+          accumulator += Math.min(match?.training ? .07 : .25, wall);
           while (accumulator >= STEP) { step(); accumulator -= STEP; }
         }
         updateHud();
@@ -879,9 +932,10 @@ async function boot() {
           network.publish(snapshot(match, []));
         if (finishTime >= .60) showResult();
       }
-      if (messageTime > 0 && (messageTime -= dt) <= 0) callout.textContent = '';
+      const paused = match && !network && bindings.open;
+      if (!paused && messageTime > 0 && (messageTime -= dt) <= 0) callout.textContent = '';
       opening.update(Math.min(.30, wall));
-      render(dt);
+      render(paused ? 0 : dt);
     }
     requestAnimationFrame(frame);
   }
@@ -914,6 +968,7 @@ async function boot() {
     }),
     seat,
     practice: match?.practice ?? false,
+    training: match?.training,
     objective: match?.objective && { points: [...match.objective.points], ball: match.objective.ball?.translation(), controller: match.objective.controller },
   }) });
 }

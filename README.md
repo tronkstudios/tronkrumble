@@ -9,6 +9,8 @@ Versión 0.6 de **TRONK RUMBLE**. Disputa partidas de ocho plazas con un plantel
 
 En **Inicio**, **Practicar combate** abre un ejercicio con un rival pasivo. Selecciona Fútbol para ver **Practicar remates**. Pulsa **R** para reiniciar el ejercicio.
 
+En **Entrenamiento** puedes practicar bloqueo, parry o esquiva. Espera al aviso del rival y usa el botón que indica la señal verde. El marcador distingue aciertos e intentos. El menú **Pausa** permite reanudar, reiniciar una partida local o volver al inicio.
+
 **Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. Al crearla, el anfitrión fija el modo y la arena seleccionados en el menú. La conexión online requiere un proyecto Supabase configurado con las migraciones de este repositorio.
 
 Completa partidas contra la IA para ganar Fichas y experiencia. Las Fichas desbloquean personajes en **Luchadores**. Reclama Prismas en el **Pase de batalla** y úsalos para comprar marcos en la **Tienda**. El progreso actual se guarda en el navegador.
@@ -54,6 +56,7 @@ Para las pruebas de navegador y las capturas, instala Chromium con `npx playwrig
 ```sh
 BASE_URL=http://localhost:4173 npm run test:browser
 BASE_URL=http://localhost:4173 npm run test:controller
+BASE_URL=http://localhost:4173 npm run test:training
 BASE_URL=http://localhost:4173 npm run test:progression
 BASE_URL=http://localhost:4173 npm run capture
 ```

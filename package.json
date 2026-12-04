@@ -15,6 +15,7 @@
     "test:arenas": "node scripts/arenas.mjs",
     "test:team-modes": "node scripts/team-modes.mjs",
     "test:practice": "node scripts/practice.mjs",
+    "test:training": "node scripts/training.mjs",
     "test:controller": "node scripts/controller.mjs",
     "test:progression": "node scripts/progression.mjs"
   },
