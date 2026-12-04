@@ -17,6 +17,7 @@ try {
   await page.screenshot({path: output + '/menu.png'});
   for (const screen of ['pass', 'shop', 'options']) {
     await page.locator('[data-open="' + screen + '"]').click();
+    if (screen === 'shop') await page.locator('#founder-skins img').evaluateAll(images => Promise.all(images.map(image => image.decode())));
     await page.screenshot({path: output + '/' + screen + '.png'});
   }
   await page.locator('[data-open=fighters]').click();

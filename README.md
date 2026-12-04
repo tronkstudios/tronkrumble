@@ -15,6 +15,8 @@ En **Entrenamiento** puedes practicar bloqueo, parry o esquiva. Espera al aviso 
 
 Completa partidas contra la IA para ganar Fichas y experiencia. Las Fichas desbloquean personajes en **Luchadores**. Reclama Prismas en el **Pase de batalla** y úsalos para comprar marcos en la **Tienda**. El progreso actual se guarda en el navegador.
 
+En **Tienda → Pack Fundador** puedes probar **Vigía del Eclipse** de Bronko y **As de la Dársena** de Bur. En **Luchadores**, cambia entre la skin y el aspecto original. El juego recuerda la apariencia de cada luchador para prácticas y partidas locales.
+
 ## Ejecutar
 
 Requiere Node.js 22 o superior y un navegador con WebGL 2.
@@ -58,6 +60,7 @@ BASE_URL=http://localhost:4173 npm run test:browser
 BASE_URL=http://localhost:4173 npm run test:controller
 BASE_URL=http://localhost:4173 npm run test:training
 BASE_URL=http://localhost:4173 npm run test:progression
+BASE_URL=http://localhost:4173 npm run test:skins
 BASE_URL=http://localhost:4173 npm run test:performance
 BASE_URL=http://localhost:4173 npm run capture
 ```

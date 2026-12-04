@@ -1,5 +1,15 @@
 # TRONK RUMBLE · Documento maestro
 
+## Skins del Pack Fundador · 4 de diciembre de 2026
+
+**Vigía del Eclipse** viste a Bronko con equipamiento cobalto y el sello lunar del pack. **As de la Dársena** viste a Bur con colores de aviador portuario. Cada skin tiene un atlas de color independiente y su arte de tarjeta. Conserva las UV, los mapas PBR del luchador, las animaciones y el perfil de combate. Sus archivos viven en [`public/skins`](../public/skins).
+
+El apartado **Pack Fundador** de la tienda conduce a la vista 3D del luchador y permite equipar la skin para pruebas locales. La selección persiste por luchador y el HUD propio usa el retrato de la apariencia equipada. El modo online usa los aspectos originales. Para vender el pack queda pendiente la propiedad del DLC verificada con Steam y el equipamiento autorizado por cuenta.
+
+Para regenerar los cuatro WebP, ejecuta `python art/skins/bronko-eclipse.py`, `python scripts/bur-darsena-texture.py` y `python art/skins/bur-darsena-portrait.py` con Pillow, NumPy y SciPy. `blender -b --python-exit-code 1 -P scripts/bur-darsena-preview.py -- /tmp/bur-darsena` permite revisar el atlas sobre el rig en varios ángulos y poses.
+
+Pasaron la compilación, 45 pruebas automatizadas y Playwright. La prueba del pack comprueba las dos texturas y retratos, la vuelta al aspecto original, la selección tras recargar, el HUD de una ronda de ocho, las monedas y la disposición a 390 píxeles. Se revisaron poses en Blender y se verificaron los hashes de los 25 archivos originales.
+
 ## Entrega académica y preparación online · 4 de diciembre de 2026
 
 El [plan de entrega y lanzamiento](entrega-y-lanzamiento.md) cruza las ocho sesiones de Aula en la Nube con las pruebas del repositorio. Registra el alcance de clase, la prueba con ocho cuentas pendiente y la propuesta de salas privadas con anfitrión. La venta se plantea como DLC cosmético con propiedad ligada a Steam. El inventario y los desbloqueos existentes se guardan en local. [Créditos de los activos](../CREDITOS.md).

@@ -211,6 +211,22 @@ kbd { font: inherit; border: 1px solid var(--line); background: #2a395c; padding
 .fighter-stats meter::-webkit-meter-bar { background: #121b32; border: 0; }
 .fighter-stats meter::-webkit-meter-optimum-value { background: var(--portrait-accent); }
 .fighter-stats meter::-moz-meter-bar { background: var(--portrait-accent); }
+#fighter-skins { flex-basis: 100%; padding-top: .55rem; border-top: 1px solid #d5d3ff29; }
+#fighter-skin-title { margin: 0 0 .4rem; color: #ede6f5; font: 700 1rem/1 var(--display); }
+#fighter-skin-choices { display: flex; flex-wrap: wrap; gap: .38rem; }
+.skin-choice { display: inline-flex; align-items: center; gap: .42rem; min-height: 34px; padding: .3rem .6rem; }
+.skin-choice::before { content: ''; width: .56rem; height: .56rem; flex: none; border-radius: 50%; background: var(--skin-accent, #c0b9cc); }
+.skin-choice[aria-pressed=true] {
+  border-color: var(--skin-accent, var(--portrait-accent));
+  background: color-mix(in srgb, var(--skin-accent, var(--portrait-accent)) 17%, #182237);
+}
+:is(#fighter-preview,.portrait-frame,.hud-card)[data-skin] { --portrait-accent: var(--skin-accent); }
+:is([data-skin="bronko-eclipse"],[data-skin-value="bronko-eclipse"],[data-founder-skin="bronko-eclipse"]) {
+  --skin-accent: #bbbdff; --skin-shade: #252858;
+}
+:is([data-skin="bur-darsena"],[data-skin-value="bur-darsena"],[data-founder-skin="bur-darsena"]) {
+  --skin-accent: #f7c28c; --skin-shade: #16414a;
+}
 #queue {
   grid-area: queue; align-self: center; min-width: 0; padding: clamp(.75rem, 1.4vw, 1.35rem);
   border: 1px solid #a0b7f14d; border-top: 2px solid #e8ad83;
@@ -424,6 +440,40 @@ kbd { font: inherit; border: 1px solid var(--line); background: #2a395c; padding
 .season-name { color: #dec5ff; margin: 0 0 .45rem; font-weight: 800; }
 .activity-copy, .activity-message { color: #dfd6e5; margin: .7rem 0 .9rem; }
 .activity-message:empty { display: none; }
+.founder-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin: 1.15rem 0 .65rem; }
+.founder-heading h3, #frame-title { margin: 0; color: #fff3e7; font: 800 italic 1.75rem/.96 var(--display); text-transform: uppercase; }
+.founder-heading p { margin: 0; color: #dfd6e5; }
+#founder-skins { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; padding: 0; }
+#founder-skins > li { min-width: 0; }
+.founder-card {
+  position: relative; isolation: isolate; display: flex; align-items: end; width: 100%; min-height: 184px;
+  overflow: hidden; padding: .95rem; border: 1px solid color-mix(in srgb, var(--skin-accent), transparent 58%);
+  border-radius: 6px 6px 19px 6px; color: #fff3e8; text-align: left;
+  background: radial-gradient(ellipse at 82% 32%, var(--skin-shade), transparent 72%), #171926;
+}
+.founder-card::before {
+  content: ''; position: absolute; z-index: -2; inset: 0;
+  background: repeating-linear-gradient(124deg, #ffffff00 0 22px, #ffffff09 22px 24px);
+}
+.founder-card::after {
+  content: ''; position: absolute; z-index: -1; inset: 0;
+  background: linear-gradient(90deg, #141522 1%, #16182570 53%, #16182500 82%);
+}
+.founder-card img {
+  position: absolute; z-index: -1; inset: 0 0 0 auto; width: 61%; height: 100%;
+  object-fit: contain; object-position: right bottom;
+  filter: drop-shadow(0 10px 12px #08080ca6);
+}
+.founder-card:hover { border-color: var(--skin-accent); }
+.founder-name { display: grid; justify-items: start; gap: .34rem; min-width: 0; max-width: 68%; text-shadow: 0 2px 6px #10101e; }
+.founder-name small { color: var(--skin-accent); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.founder-name strong { font: 800 italic clamp(1.46rem, 3.2vw, 2.45rem)/.93 var(--display); text-transform: uppercase; }
+.founder-action { margin-top: .22rem; padding: .26rem .52rem; border: 1px solid #fff4ea63; border-radius: 3px; font-size: .79rem; }
+#frame-title { margin-top: 1.2rem; font-size: 1.45rem; }
+@media (max-width: 620px) {
+  #founder-skins { grid-template-columns: 1fr; }
+  .founder-card { min-height: 155px; }
+}
 .experience { display: grid; gap: .3rem; width: min(100%, 240px); font-weight: 700; color: #eddcff; }
 .experience progress { width: 100%; height: .65rem; accent-color: #c2a7f6; }
 .pass-screen .reward-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -16,8 +16,9 @@ import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound }
 import { createOpening } from './opening';
 import { mountPerformancePanel } from './performance-panel';
 import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
-import { menuScreens, mountProgression, type MenuScreen } from './menu';
+import { menuScreens, mountFounderPack, mountProgression, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, type Profile } from './progression';
+import { founderSkins, skinAsset, skinCatalog, type SkinId } from './skins';
 import type { DefenseDrill } from './training';
 import { drillNames, mountTrainingHud } from './training-hud';
 import { installFrame, snapshot } from './wire';
@@ -36,8 +37,8 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const profile = createProfileStore(reducedMotion);
 configureAudio(profile.value.volume, profile.value.muted);
 const opening = createOpening(inspection || returningFromSteam(), reducedMotion);
-const portraitPath = (id: FighterId, frame: 'bust' | 'icon' = 'bust') =>
-  import.meta.env.BASE_URL + 'portraits/' + id + (frame === 'icon' ? '-icon' : '') + '.webp';
+const portraitPath = (id: FighterId, frame: 'bust' | 'icon' = 'bust', skin?: SkinId) => skin
+  ? skinAsset(skin, 'card') : import.meta.env.BASE_URL + 'portraits/' + id + (frame === 'icon' ? '-icon' : '') + '.webp';
 
 async function boot() {
   await RAPIER.init();
@@ -98,6 +99,7 @@ async function boot() {
   let seat = 0;
   let chosen = profile.value.active;
   let viewed = chosen;
+  let requestedSkin: SkinId | undefined;
   let screen: MenuScreen = 'home';
   let rewardedRound: Match | undefined;
   const screens = Array.from(menu.querySelectorAll<HTMLElement>('[data-screen]'));
@@ -107,6 +109,8 @@ async function boot() {
   const volume = element<HTMLInputElement>('volume');
   const shakeToggle = element<HTMLInputElement>('camera-shake');
   const buyFighter = element<HTMLButtonElement>('unlock-fighter');
+  const fighterSkins = element('fighter-skins');
+  const skinChoices = element('fighter-skin-choices');
   let mode: ModeId = 'survival';
   const practiceButton = element<HTMLButtonElement>('practice');
   const drillSelect = element<HTMLSelectElement>('training-select');
@@ -137,10 +141,20 @@ async function boot() {
     card.append(image, name, cost);
     card.onclick = () => {
       if (profile.value.unlocked.includes(id)) void profile.change({ kind: 'fighter', id });
-      if (viewed !== id || !previewReady) void preview(id);
+      if (viewed !== id || !previewReady || models[0]?.skin !== profile.value.skins[id]) void preview(id);
     };
     rosterPanel.append(card);
     return card;
+  });
+  const skinButtons = ([undefined, ...founderSkins] as const).map(id => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quiet skin-choice';
+    button.dataset.skinValue = id ?? 'classic';
+    button.textContent = id ? skinCatalog[id].name : 'Original';
+    button.onclick = () => { void profile.change({ kind: 'skin', fighter: viewed, id }); };
+    skinChoices.append(button);
+    return { button, id };
   });
   function updatePracticeChoice() {
     const chosenDrill = drillSelect.value as DefenseDrill | '';
@@ -187,10 +201,20 @@ async function boot() {
     buyFighter.textContent = 'Desbloquear · ' + price + ' Fichas';
     element('unlock-message').textContent = save.fichas < price
       ? 'Te faltan ' + (price - save.fichas) + ' Fichas. Gánalas jugando contra la IA.' : 'Disponible con tus Fichas.';
+    const availableSkin = !locked && founderSkins.some(id => skinCatalog[id].fighter === viewed);
+    fighterSkins.hidden = !availableSkin;
+    for (const { button, id } of skinButtons) {
+      button.hidden = Boolean(id && skinCatalog[id].fighter !== viewed);
+      button.setAttribute('aria-pressed', String(save.skins[viewed] === id));
+    }
     const home = element('home-portrait');
     home.dataset.portrait = chosen;
+    const homeSkin = save.skins[chosen];
+    if (homeSkin) home.dataset.skin = homeSkin;
+    else delete home.dataset.skin;
     const icon = home.querySelector('img')!;
-    if (icon.getAttribute('src') !== portraitPath(chosen, 'icon')) icon.src = portraitPath(chosen, 'icon');
+    const path = portraitPath(chosen, 'icon', homeSkin);
+    if (icon.getAttribute('src') !== path) icon.src = path;
     element('home-name').textContent = chosen;
   }
 
@@ -203,7 +227,10 @@ async function boot() {
       if (button.dataset.open === next) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
-    if (next === 'home' && (viewed !== chosen || !previewReady) && introElement.hidden) void preview(chosen);
+    if (introElement.hidden) {
+      if (next === 'home' && (viewed !== chosen || !previewReady || profile.value.skins[chosen] !== requestedSkin)) void preview(chosen);
+      if (next === 'fighters' && profile.value.skins[viewed] !== requestedSkin) void preview(viewed);
+    }
     snapCamera = true;
     if (focus) {
       const target = next === 'fighters' ? cards.find(card => card.dataset.fighter === viewed) : navigation.find(button => button.dataset.open === next);
@@ -213,8 +240,15 @@ async function boot() {
   }
 
   mountProgression(profile);
+  mountFounderPack(id => {
+    const fighter = skinCatalog[id].fighter;
+    void profile.change({ kind: 'skin', fighter, id, select: true }).then(({ after }) => {
+      if (launching || screen !== 'shop' || after.skins[fighter] !== id) return;
+      void preview(fighter);
+      openScreen('fighters');
+    });
+  });
   profile.subscribe(save => {
-    const changed = chosen !== save.active;
     chosen = save.active;
     document.body.dataset.frame = save.frame;
     volume.value = String(save.volume);
@@ -225,7 +259,10 @@ async function boot() {
     configureAudio(save.volume, save.muted);
     refreshFighters(save);
     refreshStartButtons();
-    if (changed && screen === 'home' && !match && !launching && introElement.hidden) void preview(chosen);
+    if (!match && !launching && introElement.hidden && (screen === 'home' || screen === 'fighters')) {
+      const fighter = screen === 'home' ? chosen : viewed;
+      if (fighter !== viewed || save.skins[fighter] !== requestedSkin) void preview(fighter);
+    }
   });
   navigation.forEach((button, i) => { button.onclick = () => openScreen(menuScreens[i]); });
   element('change-fighter').onclick = () => openScreen('fighters');
@@ -242,7 +279,7 @@ async function boot() {
   function showModels(next: FighterModel[]) {
     for (const model of models) {
       scene.remove(model.root, model.skeleton);
-      model.skeleton.dispose();
+      model.dispose();
     }
     models = next;
     for (const model of models) scene.add(model.root, model.skeleton);
@@ -253,6 +290,7 @@ async function boot() {
   }
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
+    skinButtons.forEach(({ button }) => { button.disabled = disabled; });
     onlineButton.disabled = disabled;
     arenaSelect.disabled = drillSelect.disabled = disabled;
     refreshStartButtons(disabled);
@@ -260,6 +298,8 @@ async function boot() {
   }
   async function preview(id: FighterId) {
     viewed = id;
+    const skin = introElement.hidden ? profile.value.skins[id] : undefined;
+    requestedSkin = skin;
     const request = ++loadId;
     previewReady = false;
     fighterPreview.setAttribute('aria-busy', 'true');
@@ -274,11 +314,14 @@ async function boot() {
     element<HTMLMeterElement>('fighter-reach').value = attackSpec('jab', id).reach;
     element<HTMLMeterElement>('fighter-force').value = attackSpec('heavy', id).force;
     try {
-      const model = await loadFighter(id);
-      if (request !== loadId) { model.skeleton.dispose(); return; }
+      const model = await loadFighter(id, skin);
+      if (request !== loadId) { model.dispose(); return; }
       showModels([model]);
       previewReady = true;
-      status.textContent = inspection ? id + ' · ' + model.bones + ' huesos' : '';
+      if (model.skin) fighterPreview.dataset.skin = model.skin;
+      else delete fighterPreview.dataset.skin;
+      status.textContent = skin && !model.skin ? 'Skin no disponible. Se muestra el original.'
+        : inspection ? id + ' · ' + model.bones + ' huesos' : '';
       playStatus.textContent = '';
     } catch (error) {
       if (request !== loadId) return;
@@ -465,9 +508,16 @@ async function boot() {
     try {
       const stage = showArena(arena);
       await stage.ready;
-      const loaded = await Promise.all(ids.map(loadFighter));
+      const skin = online ? undefined : profile.value.skins[ids[0]];
+      const results = await Promise.allSettled(ids.map((id, i) => loadFighter(id, i === 0 ? skin : undefined)));
+      const loaded = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure) {
+        loaded.forEach(model => model.dispose());
+        throw failure.reason;
+      }
       const connection = online ? await connectRound(online).catch(error => {
-        loaded.forEach(model => model.skeleton.dispose());
+        loaded.forEach(model => model.dispose());
         throw error;
       }) : undefined;
       disconnect();
@@ -567,11 +617,13 @@ async function boot() {
       const local = i === seat;
       card.dataset.local = String(local);
       card.dataset.portrait = id;
+      const skin = models[i].skin;
+      if (skin) card.dataset.skin = skin;
       if (round.objective) card.dataset.team = String(teamOf(i, ids.length));
       const portraitFrame = document.createElement('div');
       portraitFrame.className = 'portrait-frame';
       const portrait = new Image(176, 176);
-      portrait.src = portraitPath(id, 'icon');
+      portrait.src = portraitPath(id, 'icon', skin);
       portrait.alt = '';
       portraitFrame.append(portrait);
       const stats = document.createElement('div');
@@ -974,7 +1026,9 @@ async function boot() {
   if (lobby.returned) lobby.open();
 
   if (inspection) Object.assign(window, { rumbleInspect: () => ({
-    ready: previewReady, selected: viewed, choice: chosen, models: models.map(m => ({ bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip })),
+    ready: previewReady, selected: viewed, choice: chosen, models: models.map(m => ({
+      bones: m.bones, skinned: m.skinned, clips: m.clips, activeClip: m.activeClip, skin: m.skin,
+    })),
     tick: match?.tick, phase: match?.result, positions: match?.fighters.map(f => f.body.translation()),
     moves: match?.fighters.map(f => f.move?.kind), sprinting: match?.fighters.map(f => f.sprinting), fighters: match?.fighters.map(f => f.id),
     mode: match?.mode, arena: match?.arena ?? selectedArena, alive: match?.fighters.filter(f => !f.eliminated).length,
