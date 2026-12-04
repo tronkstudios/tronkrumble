@@ -54,3 +54,7 @@ Después de hornear, ejecuta `blender -b --python-exit-code 1 -P scripts/check-p
 ## Entrega académica y medición
 
 La [guía de entrega y lanzamiento](docs/entrega-y-lanzamiento.md) enlaza las sesiones del curso, la evidencia y las pruebas pendientes de red. F3 muestra métricas del renderer. Ejecuta `npm run test:performance` con el juego servido cuando cambies la instrumentación. Usa `npm run test:balance` para registrar rondas completas en los cuatro modos y cinco arenas antes y después de cambiar el balance.
+
+## Resultado y cosméticos
+
+`src/round-review.ts` calcula el resumen de Supervivencia local a partir de las eliminaciones de la ronda. Activa `PLAY_TO_RESULT=1` al probar cambios del resultado o la revancha. Consulta [las hipótesis de disfrute y el plan de pruebas](docs/disfrute-y-revancha.md). Los próximos aspectos del Pack Fundador deben incorporar vestuario con piezas propias y conservar la lectura de las acciones.

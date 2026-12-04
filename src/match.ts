@@ -22,6 +22,7 @@ export interface Fighter {
   grounded: boolean;
   sprinting: boolean;
   eliminated?: Elimination;
+  eliminatedAtTick?: number;
   move?: Move;
   recoil: number;
   lockedUntil: number;
@@ -331,7 +332,7 @@ export class Match {
     fighter.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     fighter.body.setEnabled(true);
     Object.assign(fighter, { hp: MAX_HP, stamina: 100, angle: Math.atan2(-at.x, (this.objective?.field.z ?? 0) - at.z), guard: false, grounded: false, sprinting: false,
-      eliminated: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + SPAWN_SHIELD_TICKS,
+      eliminated: undefined, eliminatedAtTick: undefined, move: undefined, recoil: 0, lockedUntil: 0, spawnShield: this.tick + SPAWN_SHIELD_TICKS,
       respawnAt: 0, lastHit: undefined, buffered: undefined });
   }
 
@@ -380,6 +381,7 @@ export class Match {
       const reason = f.hp <= 0 ? 'ko' : pos.y < -5.2 ? 'fall' : undefined;
       if (!reason) continue;
       f.eliminated = reason;
+      f.eliminatedAtTick = this.tick;
       f.move = { kind: 'ko', since: this.tick, ends: this.tick + 34 };
       f.guard = f.sprinting = false;
       f.respawnAt = this.tick + 105;

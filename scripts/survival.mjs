@@ -15,9 +15,27 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  await page.addInitScript(() => {
+    const key = 'tronk-rumble.profile.v1';
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, JSON.stringify({
+        fichas: 125, prismas: 40, active: 'pico', frames: ['standard', 'ember'], frame: 'ember',
+        skins: { bur: 'bur-darsena' },
+      }));
+    }
+  });
   await page.goto(url);
   const ready = () => page.waitForFunction(() => window.rumbleInspect?.().ready);
   await ready();
+  assert.equal(await page.locator('#fichas').textContent(), '125');
+  assert.equal(await page.locator('#prismas').textContent(), '40');
+  assert.equal(await page.locator('#home-name').textContent(), 'pico');
+  await page.locator('[data-open=shop]').click();
+  assert.equal(await page.locator('#founder-pack, #founder-skins').count(), 0);
+  assert.equal(await page.getByText('Pack Fundador', { exact: true }).count(), 0);
+  await page.locator('#shop-items li').first().waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#frame-ember').textContent(), 'Equipado');
+
   await page.locator('[data-open=fighters]').click();
   const portraits = page.locator('.fighter-card img');
   assert.equal(await portraits.count(), 9);
@@ -42,6 +60,7 @@ try {
   assert.equal(preview.selected, 'bur');
   assert.equal(await page.locator('#fighter-preview').getAttribute('data-portrait'), 'bur');
   assert.equal(await page.locator('#chosen').textContent(), 'bur');
+  assert.equal(await page.locator('#fighter-skins, #fighter-skin-choices').count(), 0);
   assert.equal(preview.models[0].skinned, 1);
   assert.ok(preview.models[0].clips.includes('land'));
   assert.ok(preview.models[0].clips.includes('walk'));
@@ -133,13 +152,52 @@ try {
     await ready();
     await page.locator('#arena-select').selectOption('dock');
     await page.locator('#start').click();
+    await page.waitForFunction(() => window.rumbleInspect()?.fighters?.length === 8);
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => {
+      const { screen, seat } = window.rumbleInspect();
+      return screen[seat].lost;
+    });
+    await page.keyboard.up('a');
+    await page.keyboard.up('Shift');
     await page.locator('#finish').waitFor({ state: 'visible', timeout: 300000 });
-    assert.match(await page.locator('#result').textContent(), /GANA|EMPATE/);
-    assert.ok(await page.evaluate(() => window.rumbleInspect().arena === 'dock' && window.rumbleInspect().alive <= 1));
+    const result = page.locator('#result');
+    const review = page.locator('#round-review');
+    const rematch = page.locator('#again');
+    const completed = await page.evaluate(() => window.rumbleInspect());
+    assert.match(await result.textContent(), /GANA|EMPATE/);
+    assert.equal(completed.arena, 'dock');
+    assert.equal(completed.fighters[completed.seat], 'bur');
+    assert.ok(completed.alive <= 1);
     await page.locator('#round-reward').waitFor({ state: 'visible' });
     assert.match(await page.locator('#round-reward').textContent(), /\+\d+ Fichas/);
-    console.log('Supervivencia completada en Dársena de Ámbar.');
+
+    await review.waitFor({ state: 'visible' });
+    assert.match(await page.locator('#round-place').textContent(), /^[1-8]\.º de 8$/);
+    assert.match(await page.locator('#round-eliminations').textContent(), /^[0-7]$/);
+    assert.match(await page.locator('#round-survived').textContent(), /^\d{2}:[0-5]\d$/);
+    const tip = page.locator('#round-tip');
+    await tip.waitFor({ state: 'visible' });
+    assert.ok((await tip.textContent()).trim());
+    if (output) await page.screenshot({path: output + '/supervivencia-resultado.png'});
+
+    await page.setViewportSize({ width: 390, height: 740 });
+    for (const locator of [result, review, rematch]) {
+      const box = await locator.boundingBox();
+      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 740,
+        `${locator} queda fuera de la ventana de 390 × 740`);
+    }
+    if (output) await page.screenshot({path: output + '/supervivencia-resultado-compacto.png'});
+    await rematch.click();
+    await page.waitForFunction(previousTick => {
+      const next = window.rumbleInspect();
+      return next.mode === 'survival' && next.arena === 'dock' && next.fighters?.length === 8 &&
+        next.fighters[next.seat] === 'bur' && next.phase === undefined && next.tick < previousTick;
+    }, completed.tick);
+    await review.waitFor({ state: 'hidden' });
+    console.log('Resumen, consejo de eliminación, resultado en 390 px y revancha de Supervivencia en Dársena de Ámbar.');
   }
   assert.deepEqual(errors, []);
-  console.log('Nueve retratos, HUD de ocho luchadores en escritorio y formato estrecho, salas y marcha, carrera y salto con Bur.');
+  console.log('Tienda de marcos, perfil anterior, nueve retratos, HUD de ocho, salas y marcha, carrera y salto con Bur.');
 } finally { await browser.close(); }

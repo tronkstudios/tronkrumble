@@ -179,11 +179,20 @@
           <p class="eyebrow">Fin de la partida</p>
           <h2 id="result"></h2>
           <p id="reason"></p>
+          <section id="round-review" aria-label="Tu ronda" hidden>
+            <dl class="round-review-stats">
+              <div><dt id="round-place-label">Puesto</dt><dd id="round-place"></dd></div>
+              <div><dt>Eliminaciones</dt><dd id="round-eliminations"></dd></div>
+              <div><dt>En pie</dt><dd id="round-survived"></dd></div>
+            </dl>
+            <p id="round-tip" hidden></p>
+          </section>
           <p id="round-reward" hidden></p>
           <div class="result-actions">
-            <button id="again" class="action" type="button">Revancha <span aria-hidden="true">↗</span></button>
+            <button id="again" class="action" type="button">Revancha</button>
             <button id="back" class="quiet" type="button">Volver al inicio</button>
           </div>
+          <button id="result-practice" class="quiet" type="button" hidden>Practicar bloqueo</button>
         </div>
       </section>
       <dialog id="online-lobby" aria-labelledby="online-title">

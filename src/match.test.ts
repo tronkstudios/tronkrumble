@@ -4,6 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { arenas, arenaSteering, arenaSupports, dock, type ArenaId } from './arenas';
 import { Match, neutral, type MoveInput } from './match';
 import { BALL_RADIUS, GOAL_HALF_WIDTH, GOAL_HEIGHT, HILL_RADIUS } from './objectives';
+import { reviewSurvival } from './round-review';
 import { attackSpec, BODY_HEIGHT, GOAL_TARGET, HILL_TARGET, PARTY_SIZE, RADIUS, roster, ROUND_LIMIT, SPAWN_SHIELD_TICKS } from './rules';
 
 await RAPIER.init();
@@ -84,6 +85,49 @@ test('survival ends from zero life or falling and allows a simultaneous trade', 
   }
 });
 
+test('survival review uses the elimination tick and existing KO credit', () => {
+  const match = new Match(['bronko', 'bur', 'pico', 'rexx']);
+  try {
+    const [first, player, runnerUp, winner] = match.fighters;
+    const inputs = match.fighters.map(() => neutral);
+    first.hp = 0;
+    first.lastHit = { by: 1, tick: match.tick };
+    for (let i = 0; i < 60; i++) match.step(inputs);
+    assert.equal(first.eliminatedAtTick, 1);
+
+    player.body.setTranslation({ x: RADIUS + 1, y: -6, z: 0 }, true);
+    match.step(inputs);
+    assert.equal(player.eliminatedAtTick, 61);
+
+    for (let i = 0; i < 60; i++) match.step(inputs);
+    runnerUp.hp = 0;
+    match.step(inputs);
+    assert.equal(match.result, 3);
+    assert.equal(winner.eliminatedAtTick, undefined);
+    assert.deepEqual(reviewSurvival(match.tick, match.fighters, 1), {
+      place: 3, tied: false, total: 4, survivedSeconds: 1, eliminations: 1, cause: 'fall',
+    });
+    assert.deepEqual(reviewSurvival(match.tick, match.fighters, 3), {
+      place: 1, tied: false, total: 4, survivedSeconds: 2, eliminations: 0, cause: undefined,
+    });
+  } finally { match.world.free(); }
+});
+
+test('simultaneous eliminations share a position, including at the top', () => {
+  const players = [
+    { score: 0, eliminated: 'fall', eliminatedAtTick: 119 },
+    { score: 2, eliminated: 'ko', eliminatedAtTick: 119 },
+  ] as const;
+  for (const seat of [0, 1]) {
+    assert.deepEqual(reviewSurvival(119, players, seat), {
+      place: 1, tied: true, total: 2, survivedSeconds: 1, eliminations: players[seat].score, cause: players[seat].eliminated,
+    });
+    assert.deepEqual(reviewSurvival(119, [...players, { score: 0 }], seat), {
+      place: 2, tied: true, total: 3, survivedSeconds: 1, eliminations: players[seat].score, cause: players[seat].eliminated,
+    });
+  }
+});
+
 for (const arena of Object.keys(arenas) as ArenaId[]) {
   test(`eight fighters finish both public modes on ${arena}`, () => {
     for (const mode of ['survival', 'score'] as const) {
@@ -124,14 +168,18 @@ for (const arena of Object.keys(arenas) as ArenaId[]) {
         falling.lastHit = { by: 0, tick: match.tick };
         for (let i = 0; i < 12 && !falling.eliminated; i++) match.step(inputs);
         assert.equal(falling.eliminated, 'fall');
+        const eliminatedAt = match.tick;
+        assert.equal(falling.eliminatedAtTick, eliminatedAt);
         assert.equal(attacker.score, 1);
         assert.ok(!falling.body.isEnabled());
         const respawn = falling.respawnAt;
         for (let tick = match.tick; tick < respawn; tick++) match.step(inputs);
         if (mode === 'survival') {
           assert.equal(falling.eliminated, 'fall');
+          assert.equal(falling.eliminatedAtTick, eliminatedAt);
         } else {
           assert.equal(falling.eliminated, undefined);
+          assert.equal(falling.eliminatedAtTick, undefined);
           assert.ok(falling.body.isEnabled());
           const point = falling.body.translation();
           assert.ok(arenaSupports(arena, point.x, point.z));

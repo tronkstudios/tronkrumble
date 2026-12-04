@@ -11,6 +11,8 @@ En **Inicio**, **Practicar combate** abre un ejercicio con un rival pasivo. Sele
 
 En **Entrenamiento** puedes practicar bloqueo, parry o esquiva. Espera al aviso del rival y usa el botón que indica la señal verde. El marcador distingue aciertos e intentos. El menú **Pausa** permite reanudar, reiniciar una partida local o volver al inicio.
 
+Al terminar **Supervivencia** contra la IA, el resultado muestra tu puesto, eliminaciones y tiempo en pie. Si quedaste fuera por KO, desde el resultado puedes practicar bloqueo con el mismo luchador y arena.
+
 **Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. Al crearla, el anfitrión fija el modo y la arena seleccionados en el menú. La conexión online requiere un proyecto Supabase configurado con las migraciones de este repositorio.
 
 Completa partidas contra la IA para ganar Fichas y experiencia. Las Fichas desbloquean personajes en **Luchadores**. Reclama Prismas en el **Pase de batalla** y úsalos para comprar marcos en la **Tienda**. El progreso actual se guarda en el navegador.

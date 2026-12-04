@@ -101,13 +101,20 @@ body[data-screen=fighters]:not(.in-match) #performance-panel { left: .75rem; rig
 #callout[data-tone=defense] { color:#ffe09f; }
 #callout[data-small] { font-size: clamp(1.45rem,3.8vw,3.1rem); }
 
-#finish { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; padding: 1rem; background: radial-gradient(ellipse at center,#28376450,#10162be8); }
+#finish { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; align-items: safe center; overflow: auto; padding: 1rem; background: radial-gradient(ellipse at center,#28376450,#10162be8); }
 .result-panel { width: min(30rem,100%); border-radius: 6px 6px 24px 6px; background: linear-gradient(145deg,#2c3a65,#1c2542 70%); border: 1px solid var(--line); border-top: 3px solid var(--mint); padding: clamp(1.3rem,4vw,2.4rem); box-shadow: 0 12px 65px #090e24ae; text-align: center; }
 .eyebrow { color: var(--gold); font-weight: 800; text-transform: uppercase; letter-spacing: .17em; font-size: .77rem; margin: 0 0 .7rem; }
 .result-panel h2 { margin: 0; font: 800 italic clamp(3rem,8vw,5.25rem)/.87 var(--display); text-transform: uppercase; color: var(--text); text-shadow: .047em .063em #5a61a0; overflow-wrap: anywhere; }
 #reason { margin: 1.15rem 0 1.4rem; color: var(--muted); }
+#round-review { margin: 0 0 1.2rem; }
+.round-review-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin: 0; }
+.round-review-stats div { padding: .55rem .25rem .6rem; border: 1px solid #b1c9f341; border-radius: 4px 4px 10px 4px; background: #17213a92; }
+.round-review-stats dt { color: #d7ddf1; font-size: .73rem; }
+.round-review-stats dd { margin: .2rem 0 0; color: #fff3e4; font: 800 italic clamp(1.25rem, 4vw, 1.75rem)/.98 var(--display); font-variant-numeric: tabular-nums; }
+#round-tip { margin: .65rem 0 0; padding: .6rem .7rem; border-left: 2px solid #f3bc81; border-radius: 4px; background: #ffd1a017; color: #ffeedc; text-align: left; font-size: .86rem; }
 .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .result-actions .action { justify-content: center; }
+#result-practice { margin-top: .65rem; width: 100%; }
 dialog { width: min(34rem,calc(100% - 2rem)); color: var(--text); background: linear-gradient(145deg,#38333e,#242833 82%); border: 1px solid #8296d379; border-top: 3px solid var(--mint); border-radius: 6px 6px 20px 6px; padding: 1.15rem; }
 dialog::backdrop { background: #090e20cb; }
 .bindings-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }

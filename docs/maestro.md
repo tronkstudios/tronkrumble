@@ -1,5 +1,11 @@
 # TRONK RUMBLE · Documento maestro
 
+## Resumen personal de Supervivencia · 4 de diciembre de 2026
+
+El resultado local muestra puesto, eliminaciones y tiempo en pie. Las eliminaciones simultáneas comparten posición. Tras una caída sale un consejo para luchar cerca del borde. Tras un KO, el jugador puede ir a practicar bloqueo con el mismo luchador y arena. Las dos skins de textura del Pack Fundador se retiraron. Consulta [la investigación y la prueba de disfrute y revancha](disfrute-y-revancha.md).
+
+Pasaron la compilación, 46 pruebas y la captura general. Chromium completó una ronda de Supervivencia en Dársena de Ámbar, comprobó el resultado a 390 píxeles y la revancha con los mismos ajustes. Se probó también el acceso a práctica tras un KO en Caldera. Los perfiles anteriores conservan sus saldos y marcos. Los hashes de los 25 archivos originales siguen verificados.
+
 ## Entrega académica y preparación online · 4 de diciembre de 2026
 
 El [plan de entrega y lanzamiento](entrega-y-lanzamiento.md) cruza las ocho sesiones de Aula en la Nube con las pruebas del repositorio. Registra el alcance de clase, la prueba con ocho cuentas pendiente y la propuesta de salas privadas con anfitrión. La venta se plantea como DLC cosmético con propiedad ligada a Steam. El inventario y los desbloqueos existentes se guardan en local. [Créditos de los activos](../CREDITOS.md).

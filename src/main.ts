@@ -15,6 +15,7 @@ import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
 import { mountPerformancePanel } from './performance-panel';
+import { reviewSurvival } from './round-review';
 import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { menuScreens, mountProgression, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, type Profile } from './progression';
@@ -38,6 +39,7 @@ configureAudio(profile.value.volume, profile.value.muted);
 const opening = createOpening(inspection || returningFromSteam(), reducedMotion);
 const portraitPath = (id: FighterId, frame: 'bust' | 'icon' = 'bust') =>
   import.meta.env.BASE_URL + 'portraits/' + id + (frame === 'icon' ? '-icon' : '') + '.webp';
+const clockTime = (seconds: number) => String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 
 async function boot() {
   await RAPIER.init();
@@ -510,12 +512,12 @@ async function boot() {
       playStatus.textContent = '';
     }
   }
-  function start(again = false, practice = Boolean(again && match?.practice)) {
+  function start(again = false, practice = Boolean(again && match?.practice), drillOverride?: DefenseDrill) {
     if ((!again && (!previewReady || viewed !== chosen || screen !== 'home')) || launching) return;
     void unlock();
     const selected = again ? match?.mode ?? mode : mode;
     const chosenDrill = (drillSelect.value || undefined) as DefenseDrill | undefined;
-    const runDrill = again ? match?.training?.drill : chosenDrill;
+    const runDrill = drillOverride ?? (again ? match?.training?.drill : chosenDrill);
     const drill = practice ? runDrill : undefined;
     const gameMode = practice && (drill || selected !== 'football') ? 'score' : selected;
     const fighter = again && match ? match.fighters[seat].id : chosen;
@@ -553,6 +555,8 @@ async function boot() {
     else navigation[0].focus({ preventScroll: true });
   }
   again.onclick = () => network ? void back(true) : start(true);
+  const resultPractice = element<HTMLButtonElement>('result-practice');
+  resultPractice.onclick = () => { if (!finish.hidden && !resultPractice.hidden) start(true, true, 'block'); };
   element('back').onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
@@ -649,7 +653,7 @@ async function boot() {
     });
     const ticks = competition || objective ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
-    element('clock').textContent = round.practice ? 'Libre' : String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+    element('clock').textContent = round.practice ? 'Libre' : clockTime(seconds);
     element('round-info').textContent = round.practice ? (element('round-info').dataset.reset ?? 'R') + ' · Reiniciar' : objective
       ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
       : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
@@ -681,9 +685,27 @@ async function boot() {
     if (!match) return;
     const winner = match.result;
     const winnerName = winner == null ? '' : match.objective ? teamNames[teamOf(winner, match.fighters.length)] : match.fighters[winner].id;
+    const review = !disconnected && !network && !match.practice && match.mode === 'survival'
+      ? reviewSurvival(match.tick, match.fighters, seat) : undefined;
     element('result').textContent = disconnected ? 'SALA INTERRUMPIDA' : winner == null ? 'EMPATE' : winnerName.toUpperCase() + ' GANA';
     element('reason').textContent = disconnected ? 'La sala perdió la conexión o no se conectaron los ocho jugadores a tiempo.'
+      : review?.cause === 'fall' ? 'Caíste fuera de la arena.'
+      : review?.cause === 'ko' ? 'Te eliminaron por KO.'
+      : review ? 'Fuiste el último luchador en pie.'
       : 'Fin de ' + modes[match.mode].name + '.';
+    element('round-review').hidden = !review;
+    resultPractice.hidden = review?.cause !== 'ko';
+    if (review) {
+      element('round-place-label').textContent = review.tied ? 'Puesto compartido' : 'Puesto';
+      element('round-place').textContent = review.place + '.º de ' + review.total;
+      element('round-eliminations').textContent = String(review.eliminations);
+      element('round-survived').textContent = clockTime(review.survivedSeconds);
+      const tip = element('round-tip');
+      tip.hidden = !review.cause;
+      tip.textContent = review.cause === 'fall'
+        ? 'Pelea un paso más adentro. Cerca del borde, deja de correr antes de atacar.'
+        : 'Gira hacia quien te ataca y bloquea de frente. Si te rodean, busca espacio.';
+    }
     const reward = element('round-reward');
     reward.hidden = true;
     if (!disconnected && !network && !match.practice && winner !== undefined && rewardedRound !== match) {
@@ -697,7 +719,7 @@ async function boot() {
         reward.hidden = false;
       });
     }
-    again.firstChild!.textContent = network ? 'Volver al online ' : 'Revancha ';
+    again.textContent = network ? 'Volver al online' : 'Revancha';
     finish.hidden = false;
     help.hidden = true;
     again.focus();
