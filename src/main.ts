@@ -5,18 +5,19 @@ import { arenas, type ArenaId } from './arenas';
 import { createDock } from './dock';
 import { createArenaWorld } from './arena-worlds';
 import { disposeScenery, type ArenaScenery } from './scenery';
-import { configureAudio, sound, unlock } from './audio';
+import { configureAudio, countdownSound, sound, unlock } from './audio';
 import { createEffects } from './effects';
 import { createController, navigateController } from './controller';
 import { setupLobby } from './lobby';
 import { Match, neutral, type MoveInput, type Point } from './match';
-import { loadFighter, type FighterModel } from './models';
+import { loadFighter, loadFighterLineup, type FighterModel } from './models';
 import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
 import { mountPerformancePanel } from './performance-panel';
+import { mountRoundCountdown } from './round-countdown';
 import { reviewSurvival } from './round-review';
-import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
+import { attackSpec, BODY_HEIGHT, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, SCORE_GOAL, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { menuScreens, mountProgression, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, type Profile } from './progression';
 import type { DefenseDrill } from './training';
@@ -106,6 +107,10 @@ async function boot() {
   const navigation = Array.from(menu.querySelectorAll<HTMLButtonElement>('#menu-nav [data-open]'));
   const introElement = element('opening');
   const performancePanel = mountPerformancePanel(element('performance-panel'));
+  const roundCountdown = mountRoundCountdown(element('round-countdown'));
+  const resultStatus = element('result-status');
+  const resultPractice = element<HTMLButtonElement>('result-practice');
+  const backButton = element<HTMLButtonElement>('back');
   const volume = element<HTMLInputElement>('volume');
   const shakeToggle = element<HTMLInputElement>('camera-shake');
   const buyFighter = element<HTMLButtonElement>('unlock-fighter');
@@ -242,10 +247,7 @@ async function boot() {
   mute.onclick = () => { void profile.change({ kind: 'options', options: { muted: !profile.value.muted } }); };
 
   function showModels(next: FighterModel[]) {
-    for (const model of models) {
-      scene.remove(model.root, model.skeleton);
-      model.skeleton.dispose();
-    }
+    for (const model of models) model.dispose();
     models = next;
     for (const model of models) scene.add(model.root, model.skeleton);
   }
@@ -255,6 +257,7 @@ async function boot() {
   }
   function blockSelection(disabled: boolean) {
     cards.forEach(card => { card.disabled = disabled; });
+    again.disabled = resultPractice.disabled = backButton.disabled = disabled;
     onlineButton.disabled = disabled;
     arenaSelect.disabled = drillSelect.disabled = disabled;
     refreshStartButtons(disabled);
@@ -277,7 +280,7 @@ async function boot() {
     element<HTMLMeterElement>('fighter-force').value = attackSpec('heavy', id).force;
     try {
       const model = await loadFighter(id);
-      if (request !== loadId) { model.skeleton.dispose(); return; }
+      if (request !== loadId) { model.dispose(); return; }
       showModels([model]);
       previewReady = true;
       status.textContent = inspection ? id + ' · ' + model.bones + ' huesos' : '';
@@ -312,6 +315,7 @@ async function boot() {
     if (!match) return;
     const shots = match.practice && match.mode === 'football';
     const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
+    roundCountdown.setControls({ move: pad ? 'Stick' : 'WASD', attack: pad?.x ?? 'J', guard: pad?.lt ?? 'Q' });
     let text = pad
       ? 'Stick mover · ' + pad.rb + ' correr · ' + pad.a + ' salto · ' + pad.x + ' ataque · ' + pad.y +
         ' fuerte · ' + pad.b + ' esquiva · ' + pad.lt + ' bloqueo · ' + pad.lb + ' parry'
@@ -340,13 +344,14 @@ async function boot() {
       }
       return;
     }
-    if (!event.metaKey && !event.ctrlKey && !event.altKey) setInputDevice('keyboard');
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    setInputDevice('keyboard');
     if (event.code === 'Escape' && active() && !bindings.open && !event.repeat) {
       event.preventDefault();
       element('controls').click();
       return;
     }
-    if (!active() || bindings.open || event.target instanceof HTMLButtonElement) return;
+    if (!active() || bindings.open || (event.code === 'Space' && event.target instanceof HTMLButtonElement)) return;
     if (match?.practice && event.code === 'KeyR') {
       event.preventDefault();
       if (!event.repeat) start(true);
@@ -355,7 +360,7 @@ async function boot() {
     if (!playable.has(event.code)) return;
     event.preventDefault();
     keys.add(event.code);
-    if (!event.repeat && actions[event.code]) queued = actions[event.code];
+    if (!roundCountdown.active && !event.repeat && actions[event.code]) queued = actions[event.code];
   });
   addEventListener('keyup', e => keys.delete(e.code));
   function clearInput() {
@@ -423,7 +428,7 @@ async function boot() {
       if (pad.pause) { element('controls').click(); return; }
       if (pad.reset && match?.practice) { start(true); return; }
       controllerInput = pad.movement;
-      if (pad.action) queued = pad.action;
+      if (!roundCountdown.active && pad.action) queued = pad.action;
       return;
     }
     if (pad.cancel && !finish.hidden) element('back').click();
@@ -463,13 +468,16 @@ async function boot() {
     launching = true;
     blockSelection(true);
     ++loadId;
-    playStatus.textContent = 'Cargando partida…';
+    const loadingStatus = finish.hidden ? playStatus : resultStatus;
+    loadingStatus.textContent = 'Cargando luchadores…';
     try {
       const stage = showArena(arena);
-      await stage.ready;
-      const loaded = await Promise.all(ids.map(loadFighter));
+      const loaded = await loadFighterLineup(ids, stage.ready, count => {
+        loadingStatus.textContent = count < ids.length
+          ? 'Luchadores cargados ' + count + ' de ' + ids.length + '.' : 'Preparando partida…';
+      });
       const connection = online ? await connectRound(online).catch(error => {
-        loaded.forEach(model => model.skeleton.dispose());
+        loaded.forEach(model => model.dispose());
         throw error;
       }) : undefined;
       disconnect();
@@ -493,10 +501,15 @@ async function boot() {
       hud.hidden = false;
       help.hidden = !practice || Boolean(drill);
       updateHelp();
+      if (practice || online) roundCountdown.reset();
+      else {
+        roundCountdown.start();
+        countdownSound(false);
+      }
       callout.dataset.tone = '';
       callout.removeAttribute('data-small');
-      callout.textContent = practice ? '' : '¡A LUCHAR!';
-      messageTime = practice ? 0 : .9;
+      callout.textContent = online ? '¡A LUCHAR!' : '';
+      messageTime = online ? .9 : 0;
       finishTime = accumulator = 0;
       snapCamera = true;
       networkEvents = [];
@@ -509,26 +522,29 @@ async function boot() {
     } finally {
       launching = false;
       blockSelection(false);
-      playStatus.textContent = '';
+      loadingStatus.textContent = '';
     }
   }
-  function start(again = false, practice = Boolean(again && match?.practice), drillOverride?: DefenseDrill) {
-    if ((!again && (!previewReady || viewed !== chosen || screen !== 'home')) || launching) return;
+  function start(replaying = false, practice = Boolean(replaying && match?.practice), drillOverride?: DefenseDrill) {
+    if ((!replaying && (!previewReady || viewed !== chosen || screen !== 'home')) || launching) return;
     void unlock();
-    const selected = again ? match?.mode ?? mode : mode;
+    const selected = replaying ? match?.mode ?? mode : mode;
     const chosenDrill = (drillSelect.value || undefined) as DefenseDrill | undefined;
-    const runDrill = drillOverride ?? (again ? match?.training?.drill : chosenDrill);
+    const runDrill = drillOverride ?? (replaying ? match?.training?.drill : chosenDrill);
     const drill = practice ? runDrill : undefined;
     const gameMode = practice && (drill || selected !== 'football') ? 'score' : selected;
-    const fighter = again && match ? match.fighters[seat].id : chosen;
+    const fighter = replaying && match ? match.fighters[seat].id : chosen;
     const fighters = lineup(fighter).slice(0, practice ? gameMode === 'football' ? 1 : 2 : PARTY_SIZE);
-    void launch(fighters, gameMode, again ? match?.arena ?? selectedArena : selectedArena, undefined, practice, drill).catch(error => {
+    void launch(fighters, gameMode, replaying ? match?.arena ?? selectedArena : selectedArena, undefined, practice, drill).catch(error => {
       console.error(error);
       const message = 'No se pudo cargar la partida. Puedes reintentar.';
-      if (again && match && match.result === undefined) {
+      if (replaying && match && match.result === undefined) {
         openControls();
         pauseError.textContent = message;
         pauseError.hidden = false;
+      } else if (!finish.hidden) {
+        resultStatus.textContent = message;
+        again.focus();
       } else playStatus.textContent = message;
     });
   }
@@ -539,6 +555,7 @@ async function boot() {
     match?.world.free();
     match = undefined;
     trainingHud.reset();
+    roundCountdown.reset();
     objectiveArt?.dispose();
     objectiveArt = undefined;
     showModels([]);
@@ -555,9 +572,8 @@ async function boot() {
     else navigation[0].focus({ preventScroll: true });
   }
   again.onclick = () => network ? void back(true) : start(true);
-  const resultPractice = element<HTMLButtonElement>('result-practice');
   resultPractice.onclick = () => { if (!finish.hidden && !resultPractice.hidden) start(true, true, 'block'); };
-  element('back').onclick = () => { void back(); };
+  backButton.onclick = () => { void back(); };
   addEventListener('pagehide', () => { if (roomCode) network?.close(); });
 
   let players: { card: HTMLElement; hp: HTMLElement; value: HTMLElement; status: HTMLElement; stamina?: HTMLMeterElement; health?: number }[] = [];
@@ -631,6 +647,8 @@ async function boot() {
     if (!round) return;
     const competition = round.mode === 'score';
     const objective = round.objective;
+    const respawn = network ? 'Reapareces…'
+      : 'Reapareces en ' + Math.ceil(Math.max(0, round.fighters[seat].respawnAt - round.tick) * STEP) + ' s';
     round.fighters.forEach((fighter, index) => {
       const p = players[index];
       if (p.stamina) p.stamina.value = fighter.eliminated ? 0 : Math.round(fighter.stamina);
@@ -645,8 +663,8 @@ async function boot() {
       }
       p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
       const state = round.practice ? index !== seat ? 'Rival de práctica' : fighter.eliminated ? 'Reapareces…' : '' :
-        competition || objective ? (competition ? fighter.score + ' KO' : teamNames[teamOf(index, round.fighters.length)]) +
-        (index === seat && fighter.eliminated ? ' · Reapareces…' :
+        competition || objective ? (competition ? `${fighter.score}${index === seat ? '/' + SCORE_GOAL : ''} KO` : teamNames[teamOf(index, round.fighters.length)]) +
+        (index === seat && fighter.eliminated ? ' · ' + respawn :
           index === seat && fighter.spawnShield > round.tick ? ' · Protección' : '') :
         fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
       if (p.status.textContent !== state) p.status.textContent = state;
@@ -683,6 +701,8 @@ async function boot() {
   }
   function showResult(disconnected = false) {
     if (!match) return;
+    roundCountdown.reset();
+    resultStatus.textContent = '';
     const winner = match.result;
     const winnerName = winner == null ? '' : match.objective ? teamNames[teamOf(winner, match.fighters.length)] : match.fighters[winner].id;
     const review = !disconnected && !network && !match.practice && match.mode === 'survival'
@@ -887,6 +907,7 @@ async function boot() {
         tracked.copy(target);
         snapCamera = false;
       }
+      const preparing = match.tick === 0 && !match.practice && !network;
       models.forEach((model, index) => {
         const f = match!.fighters[index], p = f.body.translation();
         const ratio = network && !network.host ? (performance.now() - network.lastFrameTime) / 84 : accumulator / STEP;
@@ -899,11 +920,17 @@ async function boot() {
         } : p;
         const tick = match!.tick + (match!.result === undefined ? fraction : finishTime / STEP);
         model.root.visible = !f.eliminated || (f.eliminated === 'ko' && tick < (f.move?.ends ?? 0) + 35);
-        const foot = model.update(f, tick, dt, smooth);
-        if (foot && active() && !f.eliminated) sound(foot, p.x);
+        if (preparing) {
+          model.root.position.set(p.x, p.y - BODY_HEIGHT, p.z);
+          model.root.rotation.y = f.angle;
+          model.preview(dt);
+        } else {
+          const foot = model.update(f, tick, dt, smooth);
+          if (foot && active() && !f.eliminated) sound(foot, p.x);
+        }
         const ring = rings[index];
         ring.position.set(smooth.x, .026, smooth.z);
-        ring.visible = f.grounded && !f.eliminated;
+        ring.visible = (preparing || f.grounded) && !f.eliminated;
         const signal = match!.training && index !== seat && match!.training.phase === 'telegraph';
         const color = match!.objective ? teamColors[teamOf(index, models.length)] : index === seat ? 0xffe09b : 0xe18b66;
         const cueColor = trainingHud.cue === 'window' ? 0x9af9db : 0xffca88;
@@ -953,7 +980,10 @@ async function boot() {
     last = now;
     if (!document.hidden) {
       if (document.hasFocus()) pollController(now);
-      if (active()) {
+      if (active() && roundCountdown.active) {
+        // A slow first render must not consume the full preparation window.
+        if (roundCountdown.advance(Math.min(.5, wall))) countdownSound(true);
+      } else if (active()) {
         if (network && !network.host) advanceRemote();
         else {
           // Keep the drill's brief input window visible at low render frame rates.

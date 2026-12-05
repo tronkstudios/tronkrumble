@@ -46,7 +46,7 @@
           <h2 id="queue-title">Modo de juego</h2>
           <fieldset id="modes" aria-labelledby="queue-title">
             <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
-            <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
+            <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Reaparece · 5 KO</small></span></label>
             <label><input type="radio" name="mode" value="football"><span><b>Fútbol</b><small>Primero a 3 goles</small></span></label>
             <label><input type="radio" name="mode" value="hill"><span><b>Rey de la Colina</b><small>25 s de control</small></span></label>
           </fieldset>
@@ -174,6 +174,17 @@
       <div id="callout" aria-hidden="true"></div>
       <p id="help" hidden></p>
 
+      <section id="round-countdown" aria-label="Preparación de partida" hidden>
+        <div class="countdown-panel">
+          <strong id="round-count" aria-live="off"></strong>
+          <div class="countdown-controls">
+            <span><kbd data-countdown-key="move">WASD</kbd> Moverse</span>
+            <span><kbd data-countdown-key="attack">J</kbd> Golpear</span>
+            <span><kbd data-countdown-key="guard">Q</kbd> Bloquear</span>
+          </div>
+        </div>
+      </section>
+
       <section id="finish" aria-labelledby="result" hidden>
         <div class="result-panel">
           <p class="eyebrow">Fin de la partida</p>
@@ -188,6 +199,7 @@
             <p id="round-tip" hidden></p>
           </section>
           <p id="round-reward" hidden></p>
+          <p id="result-status" role="status"></p>
           <div class="result-actions">
             <button id="again" class="action" type="button">Revancha</button>
             <button id="back" class="quiet" type="button">Volver al inicio</button>

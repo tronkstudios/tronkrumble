@@ -58,3 +58,7 @@ La [guía de entrega y lanzamiento](docs/entrega-y-lanzamiento.md) enlaza las se
 ## Resultado y cosméticos
 
 `src/round-review.ts` calcula el resumen de Supervivencia local a partir de las eliminaciones de la ronda. Activa `PLAY_TO_RESULT=1` al probar cambios del resultado o la revancha. Consulta [las hipótesis de disfrute y el plan de pruebas](docs/disfrute-y-revancha.md). Los próximos aspectos del Pack Fundador deben incorporar vestuario con piezas propias y conservar la lectura de las acciones.
+
+## Preparación y carga de partida
+
+Ejecuta `npm run test:round-start` con Vite en marcha al cambiar la cuenta atrás o la carga de modelos. La preparación de la partida local mantiene congelada la simulación hasta dar paso al combate. Al sustituir el plantel visible, libera los modelos clonados y comparte la caché de geometrías y texturas.
