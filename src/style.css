@@ -114,6 +114,8 @@ body[data-screen=fighters]:not(.in-match) #performance-panel { left: .75rem; rig
 #round-tip { margin: .65rem 0 0; padding: .6rem .7rem; border-left: 2px solid #f3bc81; border-radius: 4px; background: #ffd1a017; color: #ffeedc; text-align: left; font-size: .86rem; }
 .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .result-actions .action { justify-content: center; }
+#result-status { margin: 0 0 .75rem; color: #ffcab9; }
+#result-status:empty { display: none; }
 #result-practice { margin-top: .65rem; width: 100%; }
 dialog { width: min(34rem,calc(100% - 2rem)); color: var(--text); background: linear-gradient(145deg,#38333e,#242833 82%); border: 1px solid #8296d379; border-top: 3px solid var(--mint); border-radius: 6px 6px 20px 6px; padding: 1.15rem; }
 dialog::backdrop { background: #090e20cb; }
@@ -525,4 +527,37 @@ body:is([data-screen=pass], [data-screen=shop], [data-screen=options]) #view can
 @media (max-width: 650px) {
   #training-hud { top: 162px; bottom: auto; right: 50%; transform: translateX(50%); }
   .practice-picker button { padding-inline: .48rem; }
+}
+
+#round-countdown {
+  position: fixed; z-index: 2; inset: 0; display: grid; place-items: center;
+  padding: .85rem; pointer-events: none; text-align: center;
+}
+#round-countdown .countdown-panel {
+  width: min(22rem, 100%); padding: .8rem 1rem .85rem;
+  border: 1px solid #aeb9d576; border-top: 2px solid #edba92; border-radius: 6px 6px 18px 6px;
+  background: linear-gradient(145deg, #39303cf5, #1d2b3bf5 78%);
+  color: #f0e9ed; box-shadow: 0 7px 30px #12101f9c;
+}
+#round-count {
+  display: block; color: #c7f7e9; margin: 0 0 .58rem;
+  font: 800 italic clamp(3.9rem, 15vw, 6rem)/.85 var(--display);
+  font-variant-numeric: tabular-nums; text-shadow: .06em .07em #254957;
+}
+#round-countdown .countdown-controls {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem;
+  border-top: 1px solid #e8ccbb42; margin: 0; padding: .65rem 0 0; list-style: none;
+  font-size: .79rem;
+}
+#round-countdown .countdown-controls > * {
+  display: grid; grid-template-rows: auto auto; justify-items: center; align-content: start; gap: .24rem;
+  min-width: 0; overflow-wrap: anywhere;
+}
+#round-countdown kbd {
+  display: block; width: fit-content; max-width: 100%; padding: .13rem .38rem;
+  color: #ffe4c4; border-color: #bf9b7990; background: #222335; font-weight: 800;
+}
+@media (max-width: 390px) {
+  #round-countdown .countdown-panel { padding-inline: .72rem; }
+  #round-countdown .countdown-controls { gap: .35rem; }
 }

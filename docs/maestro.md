@@ -1,5 +1,15 @@
 # TRONK RUMBLE · Documento maestro
 
+## Preparación de partida · 5 de diciembre de 2026
+
+Las partidas completas contra la IA tienen tres segundos de preparación. La cámara encuadra a los ocho luchadores en reposo y muestra las teclas o botones de movimiento, ataque y bloqueo. La física y los bots arrancan al terminar la cuenta atrás. Abrir la pausa congela la cuenta y los golpes pulsados durante la preparación se descartan. Refriega indica el progreso hacia cinco eliminaciones y el tiempo para reaparecer.
+
+Inicio y Revancha muestran el avance de carga y permiten reintentar si falla un recurso. La arena y los luchadores se preparan en paralelo. Se liberan los esqueletos clonados que ya salieron de escena y los que termina de cargar un intento fallido. Con el foco en Pausa funcionan el movimiento y el combate. Espacio activa el botón enfocado.
+
+En la medición del prototipo anterior, los siete GLB que faltaban después de la vista previa de Bronko sumaron 26,2 MiB, de los que 17,3 MiB eran texturas. En Chromium con la descarga limitada a 25 Mbps tardaron 9,33 segundos hasta el último byte. El tamaño de estas descargas es el siguiente punto de optimización para quienes juegan en navegador.
+
+Pasaron la compilación, 46 pruebas y las suites de inicio, navegador y mando. La prueba de arranque inyectó un fallo HTTP al cargar a Pico y comprobó el reintento, el encuadre a 390 píxeles, la pausa durante la cuenta atrás y el teclado con el foco en el botón Pausa. También verificó las indicaciones con un DualSense simulado. Chromium completó Supervivencia en Dársena de Ámbar y abrió la revancha. Se comprobaron los hashes de los 25 recursos originales.
+
 ## Resumen personal de Supervivencia · 4 de diciembre de 2026
 
 El resultado local muestra puesto, eliminaciones y tiempo en pie. Las eliminaciones simultáneas comparten posición. Tras una caída sale un consejo para luchar cerca del borde. Tras un KO, el jugador puede ir a practicar bloqueo con el mismo luchador y arena. Las dos skins de textura del Pack Fundador se retiraron. Consulta [la investigación y la prueba de disfrute y revancha](disfrute-y-revancha.md).

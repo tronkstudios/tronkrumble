@@ -15,6 +15,8 @@ Al terminar **Supervivencia** contra la IA, el resultado muestra tu puesto, elim
 
 **Jugar contra la IA** reúne a tu luchador y siete oponentes controlados por el juego. **Jugar online** abre la sala privada. Al crearla, el anfitrión fija el modo y la arena seleccionados en el menú. La conexión online requiere un proyecto Supabase configurado con las migraciones de este repositorio.
 
+Las partidas contra la IA tienen una cuenta atrás que muestra los controles principales. En **Refriega**, tu tarjeta de combate indica el progreso hacia cinco eliminaciones y el tiempo para reaparecer.
+
 Completa partidas contra la IA para ganar Fichas y experiencia. Las Fichas desbloquean personajes en **Luchadores**. Reclama Prismas en el **Pase de batalla** y úsalos para comprar marcos en la **Tienda**. El progreso actual se guarda en el navegador.
 
 ## Ejecutar
@@ -57,6 +59,7 @@ Para las pruebas de navegador y las capturas, instala Chromium con `npx playwrig
 
 ```sh
 BASE_URL=http://localhost:4173 npm run test:browser
+BASE_URL=http://localhost:4173 npm run test:round-start
 BASE_URL=http://localhost:4173 npm run test:controller
 BASE_URL=http://localhost:4173 npm run test:training
 BASE_URL=http://localhost:4173 npm run test:progression

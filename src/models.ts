@@ -42,6 +42,7 @@ export async function loadFighter(id: FighterId) {
   let bones = 0;
   let skinned = 0;
   let rightHand: T.Bone | undefined;
+  const rigs = new Set<T.Skeleton>();
   model.traverse(object => {
     if (object instanceof T.Bone) {
       bones++;
@@ -50,6 +51,7 @@ export async function loadFighter(id: FighterId) {
     if (object instanceof T.SkinnedMesh) {
       object.castShadow = true;
       object.frustumCulled = false;
+      rigs.add(object.skeleton);
       skinned++;
     }
   });
@@ -69,6 +71,7 @@ export async function loadFighter(id: FighterId) {
   let airborne = false;
   let landing = 0;
   let footPhase = -1;
+  let disposed = false;
 
   function animate(name: string, dt: number, duration?: number, offset = 0, key = name, speed = 1) {
     const clip = clips.get(name);
@@ -96,6 +99,17 @@ export async function loadFighter(id: FighterId) {
   return {
     root, skeleton, bones, skinned, clips: [...clips.keys()],
     get activeClip() { return action?.getClip().name; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      root.removeFromParent();
+      skeleton.removeFromParent();
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model);
+      action = undefined;
+      skeleton.dispose();
+      for (const rig of rigs) rig.dispose();
+    },
     preview(dt: number, name = 'idle') { animate(name, dt); },
     stage(dt: number, phase: number) { animate('intro', dt, 1, phase); },
     handPosition(target: T.Vector3) { return rightHand?.getWorldPosition(target); },
@@ -133,3 +147,29 @@ export async function loadFighter(id: FighterId) {
 }
 
 export type FighterModel = Awaited<ReturnType<typeof loadFighter>>;
+
+export async function loadFighterLineup(ids: readonly FighterId[], arenaReady: Promise<void> | undefined,
+  onProgress: (loaded: number) => void): Promise<FighterModel[]> {
+  const resolved: FighterModel[] = [];
+  let failed = false;
+  try {
+    const [, ...lineup] = await Promise.all([
+      arenaReady,
+      ...ids.map(async id => {
+        const model = await loadFighter(id);
+        if (failed) {
+          model.dispose();
+        } else {
+          resolved.push(model);
+          onProgress(resolved.length);
+        }
+        return model;
+      }),
+    ] as const);
+    return lineup;
+  } catch (error) {
+    failed = true;
+    for (const model of resolved) model.dispose();
+    throw error;
+  }
+}
