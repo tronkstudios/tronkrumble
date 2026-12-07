@@ -47,7 +47,7 @@
           <h2 id="queue-title">Modo de juego</h2>
           <fieldset id="modes" aria-labelledby="queue-title">
             <label><input type="radio" name="mode" value="survival" checked><span><b>Supervivencia</b><small>Último en pie</small></span></label>
-            <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Carrera a 5 KO</small></span></label>
+            <label><input type="radio" name="mode" value="score"><span><b>Refriega</b><small>Reaparece · 5 KO</small></span></label>
             <label><input type="radio" name="mode" value="football"><span><b>Fútbol</b><small>Primero a 3 goles</small></span></label>
             <label><input type="radio" name="mode" value="hill"><span><b>Rey de la Colina</b><small>25 s de control</small></span></label>
           </fieldset>
@@ -220,20 +220,41 @@
       <div id="callout" aria-hidden="true"></div>
       <p id="help" hidden></p>
 
+      <section id="round-countdown" aria-label="Preparación de partida" hidden>
+        <div class="countdown-panel">
+          <strong id="round-count" aria-live="off"></strong>
+          <div class="countdown-controls">
+            <span><kbd data-countdown-key="move">WASD</kbd> Moverse</span>
+            <span><kbd data-countdown-key="attack">J</kbd> Golpear</span>
+            <span><kbd data-countdown-key="guard">Q</kbd> Bloquear</span>
+          </div>
+        </div>
+      </section>
+
       <section id="finish" aria-labelledby="result" hidden>
         <div class="result-panel">
           <p class="eyebrow">Fin de la partida</p>
           <h2 id="result"></h2>
           <p id="reason"></p>
+          <section id="round-review" aria-label="Tu ronda" hidden>
+            <dl class="round-review-stats">
+              <div><dt id="round-place-label">Puesto</dt><dd id="round-place"></dd></div>
+              <div><dt>Eliminaciones</dt><dd id="round-eliminations"></dd></div>
+              <div><dt>En pie</dt><dd id="round-survived"></dd></div>
+            </dl>
+            <p id="round-tip" hidden></p>
+          </section>
           <dl id="round-summary" hidden></dl>
           <p id="round-reward" hidden></p>
           <p id="round-record" role="status" hidden></p>
+          <p id="result-status" role="status"></p>
           <div class="result-actions">
             <button id="again" class="action" type="button">Revancha <span aria-hidden="true">↗</span></button>
             <button id="next-arena" class="quiet" type="button" hidden>Otra arena</button>
             <button id="next-rivals" class="quiet" type="button" hidden>Nuevos rivales</button>
             <button id="back" class="quiet" type="button">Volver al inicio</button>
           </div>
+          <button id="result-practice" class="quiet" type="button" hidden>Practicar bloqueo</button>
         </div>
       </section>
       <dialog id="online-lobby" aria-labelledby="online-title">

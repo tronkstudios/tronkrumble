@@ -140,3 +140,10 @@ export function roundSound(cue: 'goal' | 'win' | 'loss' | 'draw') {
     tone(context!, master, start + index * .12, [frequency, frequency, duration, .15]);
   });
 }
+
+export function countdownSound(go: boolean) {
+  if (!context || context.state !== 'running' || muted) return;
+  const at = context.currentTime;
+  tone(context, master, at, go ? [525, 716, .14, .18] : [260, 186, .09, .16]);
+  if (go) tone(context, master, at + .028, [745, 985, .12, .09]);
+}

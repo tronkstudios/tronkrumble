@@ -1,3 +1,4 @@
+import { entrances } from './showcase';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -45,14 +46,18 @@ export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
   }
   pivot.scale.setScalar(fit.scale);
   pivot.position.copy(fit.offset);
-  const rigs = new Set<T.Skeleton>();
 
   let bones = 0;
   let skinned = 0;
+  let head: T.Bone | undefined;
+  let chest: T.Bone | undefined;
   let rightHand: T.Bone | undefined;
+  const rigs = new Set<T.Skeleton>();
   model.traverse(object => {
     if (object instanceof T.Bone) {
       bones++;
+      if (/(^|:)Head$/i.test(object.name)) head = object;
+      if (/(^|:)(Spine2|Spine02)$/i.test(object.name)) chest = object;
       if (/(rightHand|R_Hand)$/i.test(object.name)) rightHand = object;
     }
     if (object instanceof T.SkinnedMesh) {
@@ -80,6 +85,47 @@ export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
   let airborne = false;
   let landing = 0;
   let footPhase = -1;
+  let showcaseTime = 0;
+  let breathing = 0;
+  const entrance = entrances[id];
+  const restingChest = new T.Vector3();
+  const restingHead = new T.Quaternion();
+  const turn = new T.Quaternion();
+  const vertical = new T.Vector3(0, 1, 0);
+  let posing = false;
+
+  function clearShowcase() {
+    if (!posing) return;
+    chest?.scale.copy(restingChest);
+    head?.quaternion.copy(restingHead);
+    posing = false;
+  }
+
+  function showcase(dt: number) {
+    clearShowcase();
+    showcaseTime += dt;
+    const time = showcaseTime - entrance.duration;
+    if (time < 0) {
+      animate(entrance.clip, dt, entrance.duration, showcaseTime, 'showcase');
+      return entrance.yaw * (time / entrance.duration) ** 2;
+    }
+
+    animate('idle', dt);
+    const settle = Math.min(1, time * 3);
+    breathing = (.5 - .5 * Math.cos(time * 2 * Math.PI / entrance.breath)) * settle;
+    const look = Math.sin(time * 1.3) * Math.sin(time * .62) * entrance.sway * settle;
+    if (chest) restingChest.copy(chest.scale);
+    if (head) {
+      restingHead.copy(head.quaternion);
+      head.quaternion.multiply(turn.setFromAxisAngle(vertical, look));
+    }
+    if (chest) chest.scale.set(chest.scale.x * (1 + .022 * breathing),
+      chest.scale.y * (1 + .010 * breathing), chest.scale.z * (1 + .025 * breathing));
+    posing = true;
+    return look;
+  }
+
+  let disposed = false;
 
   function animate(name: string, dt: number, duration?: number, offset = 0, key = name, speed = 1) {
     const clip = clips.get(name);
@@ -106,15 +152,23 @@ export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
 
   return {
     root, skeleton, bones, skinned, skin: costume, clips: [...clips.keys()],
+    get activeClip() { return action?.getClip().name; },
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      root.removeFromParent();
+      skeleton.removeFromParent();
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
+      action = undefined;
       skeleton.dispose();
-      rigs.forEach(rig => rig.dispose());
+      for (const rig of rigs) rig.dispose();
       disposeCostume?.();
     },
-    get activeClip() { return action?.getClip().name; },
-    preview(dt: number, name = 'idle') { animate(name, dt); },
+    get menuPose() { return { entrance: entrance.clip, breathing }; },
+    showcase,
+    preview(dt: number, name = 'idle') { clearShowcase(); animate(name, dt); },
+
     stage(dt: number, phase: number) { animate('intro', dt, 1, phase); },
     handPosition(target: T.Vector3) { return rightHand?.getWorldPosition(target); },
     reset() { airborne = false; landing = 0; footPhase = -1; },
@@ -151,3 +205,29 @@ export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
 }
 
 export type FighterModel = Awaited<ReturnType<typeof loadFighter>>;
+
+export async function loadFighterLineup(ids: readonly FighterId[], arenaReady: Promise<void> | undefined,
+  onProgress: (loaded: number) => void, skin?: FounderSkinId): Promise<FighterModel[]> {
+  const resolved: FighterModel[] = [];
+  let failed = false;
+  try {
+    const [, ...lineup] = await Promise.all([
+      arenaReady,
+      ...ids.map(async (id, index) => {
+        const model = await loadFighter(id, index === 0 ? skin : undefined);
+        if (failed) {
+          model.dispose();
+        } else {
+          resolved.push(model);
+          onProgress(resolved.length);
+        }
+        return model;
+      }),
+    ] as const);
+    return lineup;
+  } catch (error) {
+    failed = true;
+    for (const model of resolved) model.dispose();
+    throw error;
+  }
+}

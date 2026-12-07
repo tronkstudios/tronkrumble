@@ -40,7 +40,10 @@ try {
   await page.locator('[data-open=home]').click();
   await page.locator('#arena-select').selectOption('dock');
   await page.locator('#start').click();
-  await page.waitForFunction(() => window.rumbleInspect()?.fighters?.length === 8 && window.rumbleInspect().arena === 'dock');
+  await page.waitForFunction(() => {
+    const round = window.rumbleInspect?.();
+    return round?.fighters?.length === 8 && round.arena === 'dock' && round.tick >= 8;
+  });
   await page.waitForTimeout(750);
   await page.screenshot({path: output + '/arena.png'});
 } finally {

@@ -1,5 +1,21 @@
 # TRONK RUMBLE · Documento maestro
 
+## Preparación de partida · 5 de diciembre de 2026
+
+Las partidas completas contra la IA tienen tres segundos de preparación. La cámara encuadra a los ocho luchadores en reposo y muestra las teclas o botones de movimiento, ataque y bloqueo. La física y los bots arrancan al terminar la cuenta atrás. Abrir la pausa congela la cuenta y los golpes pulsados durante la preparación se descartan. Refriega indica el progreso hacia cinco eliminaciones y el tiempo para reaparecer.
+
+Inicio y Revancha muestran el avance de carga y permiten reintentar si falla un recurso. La arena y los luchadores se preparan en paralelo. Se liberan los esqueletos clonados que ya salieron de escena y los que termina de cargar un intento fallido. Con el foco en Pausa funcionan el movimiento y el combate. Espacio activa el botón enfocado.
+
+En la medición del prototipo anterior, los siete GLB que faltaban después de la vista previa de Bronko sumaron 26,2 MiB, de los que 17,3 MiB eran texturas. En Chromium con la descarga limitada a 25 Mbps tardaron 9,33 segundos hasta el último byte. El tamaño de estas descargas es el siguiente punto de optimización para quienes juegan en navegador.
+
+Pasaron la compilación, 46 pruebas y las suites de inicio, navegador y mando. La prueba de arranque inyectó un fallo HTTP al cargar a Pico y comprobó el reintento, el encuadre a 390 píxeles, la pausa durante la cuenta atrás y el teclado con el foco en el botón Pausa. También verificó las indicaciones con un DualSense simulado. Chromium completó Supervivencia en Dársena de Ámbar y abrió la revancha. Se comprobaron los hashes de los 25 recursos originales.
+
+## Resumen personal de Supervivencia · 4 de diciembre de 2026
+
+El resultado local muestra puesto, eliminaciones y tiempo en pie. Las eliminaciones simultáneas comparten posición. Tras una caída sale un consejo para luchar cerca del borde. Tras un KO, el jugador puede ir a practicar bloqueo con el mismo luchador y arena. Las dos skins de textura del Pack Fundador se retiraron. Consulta [la investigación y la prueba de disfrute y revancha](disfrute-y-revancha.md).
+
+Pasaron la compilación, 46 pruebas y la captura general. Chromium completó una ronda de Supervivencia en Dársena de Ámbar, comprobó el resultado a 390 píxeles y la revancha con los mismos ajustes. Se probó también el acceso a práctica tras un KO en Caldera. Los perfiles anteriores conservan sus saldos y marcos. Los hashes de los 25 archivos originales siguen verificados.
+
 ## Entrega académica y preparación online · 4 de diciembre de 2026
 
 El [plan de entrega y lanzamiento](entrega-y-lanzamiento.md) cruza las ocho sesiones de Aula en la Nube con las pruebas del repositorio. Registra el alcance de clase, la prueba con ocho cuentas pendiente y la propuesta de salas privadas con anfitrión. La venta se plantea como DLC cosmético con propiedad ligada a Steam. El inventario y los desbloqueos existentes se guardan en local. [Créditos de los activos](../CREDITOS.md).
@@ -226,3 +242,7 @@ Pasaron 49 pruebas automatizadas, la compilación, Chromium con teclado, mando y
 ## Controles, lectura de partida y carga de revanchas · 0.6
 
 La revisión del 4 de diciembre cubre controles personalizables, pausa al perder el foco, lectura del jugador y del balón, señales de resultado, carga y liberación de modelos y espera en sala. Las pruebas específicas de teclado y resolución se ejecutan con `npm run test:keyboard`. La [auditoría de jugabilidad](auditoria-jugabilidad.md#revisión-integral-del-4-de-diciembre-de-2026) recoge los hallazgos por área y las comprobaciones que requieren jugadores y equipos reales.
+
+## Integración de las dos líneas de desarrollo · 7 de diciembre
+
+La cuenta atrás y el reintento de carga de la rama principal funcionan con las alineaciones rotatorias y la dificultad elegida. La revancha conserva los ocho puestos. El acceso a «Practicar bloqueo» desde una eliminación abre un duelo con dos participantes. La tienda permite probar las dos skins con accesorios en 3D y el cargador conserva el traje al reiniciar la práctica. El selector recupera las entradas individuales, la respiración y el parpadeo de los retratos con respeto a la preferencia de movimiento reducido.

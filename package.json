@@ -9,6 +9,7 @@
     "test": "tsx --test src/rules.test.ts src/match.test.ts src/wire.test.ts src/progression.test.ts",
     "capture": "node scripts/capture.mjs",
     "test:browser": "node scripts/opening.mjs && node scripts/survival.mjs",
+    "test:round-start": "node scripts/round-start.mjs",
     "bake": "blender -b --python-exit-code 1 -P scripts/animate.py",
     "preview": "vite preview",
     "portraits": "node scripts/portraits.mjs",

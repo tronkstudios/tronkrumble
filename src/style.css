@@ -101,13 +101,22 @@ body[data-screen=fighters]:not(.in-match) #performance-panel { left: .75rem; rig
 #callout[data-tone=defense] { color:#ffe09f; }
 #callout[data-small] { font-size: clamp(1.45rem,3.8vw,3.1rem); }
 
-#finish { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; padding: 1rem; background: radial-gradient(ellipse at center,#28376450,#10162be8); }
+#finish { position: fixed; z-index: 3; inset: 0; display: grid; place-items: center; align-items: safe center; overflow: auto; padding: 1rem; background: radial-gradient(ellipse at center,#28376450,#10162be8); }
 .result-panel { width: min(30rem,100%); border-radius: 6px 6px 24px 6px; background: linear-gradient(145deg,#2c3a65,#1c2542 70%); border: 1px solid var(--line); border-top: 3px solid var(--mint); padding: clamp(1.3rem,4vw,2.4rem); box-shadow: 0 12px 65px #090e24ae; text-align: center; }
 .eyebrow { color: var(--gold); font-weight: 800; text-transform: uppercase; letter-spacing: .17em; font-size: .77rem; margin: 0 0 .7rem; }
 .result-panel h2 { margin: 0; font: 800 italic clamp(3rem,8vw,5.25rem)/.87 var(--display); text-transform: uppercase; color: var(--text); text-shadow: .047em .063em #5a61a0; overflow-wrap: anywhere; }
 #reason { margin: 1.15rem 0 1.4rem; color: var(--muted); }
+#round-review { margin: 0 0 1.2rem; }
+.round-review-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin: 0; }
+.round-review-stats div { padding: .55rem .25rem .6rem; border: 1px solid #b1c9f341; border-radius: 4px 4px 10px 4px; background: #17213a92; }
+.round-review-stats dt { color: #d7ddf1; font-size: .73rem; }
+.round-review-stats dd { margin: .2rem 0 0; color: #fff3e4; font: 800 italic clamp(1.25rem, 4vw, 1.75rem)/.98 var(--display); font-variant-numeric: tabular-nums; }
+#round-tip { margin: .65rem 0 0; padding: .6rem .7rem; border-left: 2px solid #f3bc81; border-radius: 4px; background: #ffd1a017; color: #ffeedc; text-align: left; font-size: .86rem; }
 .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .result-actions .action { justify-content: center; }
+#result-status { margin: 0 0 .75rem; color: #ffcab9; }
+#result-status:empty { display: none; }
+#result-practice { margin-top: .65rem; width: 100%; }
 dialog { width: min(34rem,calc(100% - 2rem)); color: var(--text); background: linear-gradient(145deg,#38333e,#242833 82%); border: 1px solid #8296d379; border-top: 3px solid var(--mint); border-radius: 6px 6px 20px 6px; padding: 1.15rem; }
 dialog::backdrop { background: #090e20cb; }
 .bindings-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
@@ -592,3 +601,58 @@ body:is([data-screen=pass], [data-screen=shop], [data-screen=options], [data-scr
 #key-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)); gap: .35rem; margin-top: .6rem; }
 #key-message { color: var(--mint); }
 #key-grid button { text-align: left; }
+#round-countdown {
+  position: fixed; z-index: 2; inset: 0; display: grid; place-items: center;
+  padding: .85rem; pointer-events: none; text-align: center;
+}
+#round-countdown .countdown-panel {
+  width: min(22rem, 100%); padding: .8rem 1rem .85rem;
+  border: 1px solid #aeb9d576; border-top: 2px solid #edba92; border-radius: 6px 6px 18px 6px;
+  background: linear-gradient(145deg, #39303cf5, #1d2b3bf5 78%);
+  color: #f0e9ed; box-shadow: 0 7px 30px #12101f9c;
+}
+#round-count {
+  display: block; color: #c7f7e9; margin: 0 0 .58rem;
+  font: 800 italic clamp(3.9rem, 15vw, 6rem)/.85 var(--display);
+  font-variant-numeric: tabular-nums; text-shadow: .06em .07em #254957;
+}
+#round-countdown .countdown-controls {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem;
+  border-top: 1px solid #e8ccbb42; margin: 0; padding: .65rem 0 0; list-style: none;
+  font-size: .79rem;
+}
+#round-countdown .countdown-controls > * {
+  display: grid; grid-template-rows: auto auto; justify-items: center; align-content: start; gap: .24rem;
+  min-width: 0; overflow-wrap: anywhere;
+}
+#round-countdown kbd {
+  display: block; width: fit-content; max-width: 100%; padding: .13rem .38rem;
+  color: #ffe4c4; border-color: #bf9b7990; background: #222335; font-weight: 800;
+}
+@media (max-width: 390px) {
+  #round-countdown .countdown-panel { padding-inline: .72rem; }
+  #round-countdown .countdown-controls { gap: .35rem; }
+}
+
+.fighter-art {
+  position: absolute; z-index: -1; width: 100%; aspect-ratio: 384 / 416;
+  inset: 8% 0 auto; translate: 0 -8%; transition: transform .18s ease;
+}
+.fighter-card .fighter-art img { position: static; transform: none; display: block; width: 100%; height: auto; }
+.portrait-lid {
+  position: absolute; opacity: 0; border-radius: 45% 45% 55% 55%;
+  box-shadow: inset 0 -2px #32191c; pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portrait-lid { animation: portrait-blink 4.9s linear infinite; }
+  @keyframes portrait-blink {
+    0%, 90%, 96%, 100% { opacity: 0; scale: 1 0; }
+    92%, 94% { opacity: 1; scale: 1 1; }
+  }
+  .activity-screen:not([hidden]) { animation: menu-arrival .42s ease-out; }
+  dialog[open] { animation: menu-arrival .18s ease-out; }
+  @keyframes menu-arrival {
+    from { opacity: 0; translate: 0 .45rem; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}
