@@ -6,9 +6,10 @@ import { arenas, type ArenaId } from './arenas';
 import { createDock } from './dock';
 import { createArenaWorld } from './arena-worlds';
 import { disposeScenery, type ArenaScenery } from './scenery';
-import { configureAudio, sound, unlock } from './audio';
+import { configureAudio, roundSound, sound, unlock } from './audio';
 import { createEffects } from './effects';
 import { createController, navigateController } from './controller';
+import { bindingNames, bindingsList, keyLabel, standardKeys, validCode, type Binding } from './keyboard';
 import { setupLobby } from './lobby';
 import { Match, neutral, type MoveInput, type Point } from './match';
 import { loadFighter, type FighterModel } from './models';
@@ -17,7 +18,7 @@ import { createObjectiveArt, teamColors } from './objective-art';
 import { connectRound, returningFromSteam, room, type Lobby, type NetworkRound } from './online';
 import { createOpening } from './opening';
 import { mountPerformancePanel } from './performance-panel';
-import { attackSpec, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
+import { attackSpec, BODY_HEIGHT, modes, PARTY_SIZE, profiles, roster, ROUND_LIMIT, STEP, teamNames, teamOf, type FighterId, type ModeId } from './rules';
 import { menuScreens, mountProgression, mountRecords, type MenuScreen } from './menu';
 import { createProfileStore, fighterPrices, formatRecord, recordKey, type Profile } from './progression';
 import type { DefenseDrill } from './training';
@@ -92,6 +93,18 @@ async function boot() {
     scene.add(mesh);
     return mesh;
   });
+  // An open arrow at the player's feet stays legible when all four allies share a colour.
+  const pointerShape = new T.Shape();
+  pointerShape.moveTo(-.26, 0);
+  pointerShape.lineTo(0, .28);
+  pointerShape.lineTo(.26, 0);
+  pointerShape.lineTo(0, .11);
+  pointerShape.closePath();
+  const playerPointer = new T.Mesh(new T.ShapeGeometry(pointerShape),
+    new T.MeshBasicMaterial({ color: 0xfff6d2, side: T.DoubleSide }));
+  playerPointer.rotation.x = Math.PI / 2;
+  scene.add(playerPointer);
+  playerPointer.visible = false;
   const callout = element('callout');
   const messages = { jab: '', heavy: '¡GOLPE FUERTE!', block: 'BLOQUEO', parry: '¡PARRY!',
     break: 'GUARDIA ROTA', dodge: '', jump: '', ko: '¡KO!', fall: '¡FUERA!', swing: '' };
@@ -250,6 +263,51 @@ async function boot() {
     }
   }
 
+  const keyButtons = new Map<Binding, HTMLButtonElement>();
+  let editingKey: Binding | undefined;
+  const keyMessage = element('key-message');
+  for (const binding of bindingsList) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quiet';
+    button.onclick = () => {
+      editingKey = binding;
+      keyMessage.textContent = 'Pulsa una letra, número, flecha, espacio o mayúsculas. Esc cancela.';
+    };
+    keyButtons.set(binding, button);
+    element('key-grid').append(button);
+  }
+  function refreshKeyLabels(save: Profile) {
+    const labels = bindingsList.map(binding => keyLabel(save.keys[binding]));
+    const cells = bindings.querySelectorAll('tbody tr td:first-of-type kbd');
+    const order = [labels.slice(0, 4).join(' '), ...labels.slice(4, 11), 'Esc', labels[11], 'F3'];
+    cells.forEach((cell, index) => { cell.textContent = order[index]; });
+    for (const [binding, button] of keyButtons) button.textContent = bindingNames[binding] + ' · ' + keyLabel(save.keys[binding]);
+    if (match) updateHelp();
+  }
+  bindings.addEventListener('keydown', event => {
+    if (!editingKey || event.repeat) return;
+    if (event.code === 'Tab') { editingKey = undefined; keyMessage.textContent = ''; return; }
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.code === 'Escape') { editingKey = undefined; keyMessage.textContent = ''; return; }
+    if (!validCode(event.code) || event.ctrlKey || event.altKey || event.metaKey) return;
+    const keys = { ...profile.value.keys };
+    const previous = bindingsList.find(binding => keys[binding] === event.code);
+    if (previous) keys[previous] = keys[editingKey];
+    keys[editingKey] = event.code;
+    keyMessage.textContent = bindingNames[editingKey] + ' · ' + keyLabel(event.code);
+    editingKey = undefined;
+    void profile.change({ kind: 'options', options: { keys } });
+  });
+  element('reset-keys').onclick = () => {
+    editingKey = undefined;
+    keyMessage.textContent = 'Distribución original restaurada.';
+    void profile.change({ kind: 'options', options: { keys: { ...standardKeys } } });
+  };
+  element<HTMLInputElement>('performance-mode').onchange = event => {
+    void profile.change({ kind: 'options', options: { performanceMode: (event.target as HTMLInputElement).checked } });
+  };
   mountProgression(profile);
   mountRecords(profile);
   profile.subscribe(save => {
@@ -259,6 +317,11 @@ async function boot() {
     volume.value = String(save.volume);
     element('volume-value').textContent = save.volume + '%';
     shakeToggle.checked = save.shake;
+    element<HTMLInputElement>('performance-mode').checked = save.performanceMode;
+    const density = Math.min(devicePixelRatio, save.performanceMode ? 1 : 1.65);
+    if (renderer.getPixelRatio() !== density) renderer.setPixelRatio(density);
+    renderer.shadowMap.enabled = !save.performanceMode;
+    refreshKeyLabels(save);
     mute.setAttribute('aria-pressed', String(save.muted));
     mute.textContent = save.muted ? 'Sonido en silencio' : 'Sonido activo';
     configureAudio(save.volume, save.muted);
@@ -354,9 +417,7 @@ async function boot() {
   }
 
   const keys = new Set<string>();
-  const actions: Record<string, NonNullable<MoveInput['action']>> =
-    { Space: 'jump', KeyJ: 'jab', KeyK: 'heavy', KeyL: 'dodge', KeyE: 'parry' };
-  const playable = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'ShiftLeft', 'ShiftRight', ...Object.keys(actions)]);
+  const combatActions = ['jump', 'jab', 'heavy', 'dodge', 'parry'] as const;
   let queued: MoveInput['action'];
   const readController = createController();
   let controllerInput: MoveInput = neutral;
@@ -371,14 +432,16 @@ async function boot() {
     if (!match) return;
     const shots = match.practice && match.mode === 'football';
     const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
+    const label = (id: Binding) => keyLabel(profile.value.keys[id]);
+    const move = ['up', 'left', 'down', 'right'].map(id => label(id as Binding)).join('');
     let text = pad
       ? 'Stick mover · ' + pad.rb + ' correr · ' + pad.a + ' salto · ' + pad.x + ' ataque · ' + pad.y +
         ' fuerte · ' + pad.b + ' esquiva · ' + pad.lt + ' bloqueo · ' + pad.lb + ' parry'
-      : 'WASD caminar · Mayús correr · Espacio salto · J ataque · K fuerte · L esquiva · Q bloqueo · E parry';
+      : move + ' caminar · ' + label('sprint') + ' correr · ' + label('jump') + ' salto · ' + label('jab') + ' ataque · ' + label('heavy') + ' fuerte · ' + label('dodge') + ' esquiva · ' + label('guard') + ' bloqueo · ' + label('parry') + ' parry';
     if (shots) text = pad ? 'Stick mover · ' + pad.rb + ' correr · ' + pad.x + ' remate · ' + pad.y + ' tiro fuerte'
-      : 'WASD mover · Mayús correr · J remate · K tiro fuerte';
-    help.textContent = text + (match.practice ? ' · ' + (pad?.reset ?? 'R') + ' reiniciar' : '');
-    element('round-info').dataset.reset = pad?.reset ?? 'R';
+      : move + ' mover · ' + label('sprint') + ' correr · ' + label('jab') + ' remate · ' + label('heavy') + ' tiro fuerte';
+    help.textContent = text + (match.practice ? ' · ' + (pad?.reset ?? label('reset')) + ' reiniciar' : '');
+    element('round-info').dataset.reset = pad?.reset ?? label('reset');
   }
   function setInputDevice(device: InputDevice) {
     if (inputDevice === device) return;
@@ -408,15 +471,16 @@ async function boot() {
       return;
     }
     if (!active() || bindings.open || event.target instanceof HTMLButtonElement) return;
-    if (match?.practice && event.code === 'KeyR') {
+    if (match?.practice && event.code === profile.value.keys.reset) {
       event.preventDefault();
       if (!event.repeat) start(true);
       return;
     }
-    if (!playable.has(event.code)) return;
+    if (!Object.values(profile.value.keys).includes(event.code) && event.code !== 'ShiftRight') return;
     event.preventDefault();
     keys.add(event.code);
-    if (!event.repeat && actions[event.code]) queued = actions[event.code];
+    const action = combatActions.find(id => profile.value.keys[id] === event.code);
+    if (!event.repeat && action) queued = action;
   });
   addEventListener('keyup', e => keys.delete(e.code));
   function clearInput() {
@@ -443,6 +507,8 @@ async function boot() {
   element('controls').onclick = openControls;
   element('show-controls').onclick = openControls;
   bindings.addEventListener('close', () => {
+    editingKey = undefined;
+    keyMessage.textContent = '';
     if (match && document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   restartMatch.onclick = () => {
@@ -451,9 +517,13 @@ async function boot() {
     start(true);
   };
   leaveMatch.onclick = () => { bindings.close(); void back(Boolean(network)); };
-  addEventListener('blur', clearInput);
+  function suspendLocal() {
+    clearInput();
+    if (match && !network && match.result === undefined && !launching) openControls();
+  }
+  addEventListener('blur', suspendLocal);
   addEventListener('pointerdown', () => setInputDevice('keyboard'));
-  document.addEventListener('visibilitychange', clearInput);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) suspendLocal(); });
   function pollController(now: number) {
     const pad = readController(now);
     controllerInput = neutral;
@@ -497,20 +567,21 @@ async function boot() {
     } else if (pad.navigate || pad.confirm) navigateController(finish.hidden ? element('interface') : finish, pad.navigate, pad.confirm);
   }
   function input(): MoveInput {
-    const down = (key: string) => Number(keys.has(key));
+    const map = profile.value.keys;
+    const down = (key: Binding) => Number(keys.has(map[key]));
     const action = queued;
     queued = undefined;
-    const x = down('KeyD') - down('KeyA'), z = down('KeyS') - down('KeyW');
+    const x = down('right') - down('left'), z = down('down') - down('up');
     const finger = touch.read();
     const movement = x || z ? { x, z } : finger.x || finger.z ? finger : controllerInput;
     return { x: movement.x, z: movement.z,
-      guard: keys.has('KeyQ') || controllerInput.guard || finger.guard,
-      sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || controllerInput.sprint || finger.sprint, action };
+      guard: keys.has(map.guard) || controllerInput.guard || finger.guard,
+      sprint: keys.has(map.sprint) || (map.sprint === 'ShiftLeft' && !Object.values(map).includes('ShiftRight') && keys.has('ShiftRight')) || controllerInput.sprint || finger.sprint, action };
   }
 
   const lobby = setupLobby(() => ({ fighter: chosen, mode, arena: selectedArena }), async state => {
     if (state.players.length !== PARTY_SIZE) throw Error('La sala debe estar completa para empezar.');
-    await launch(state.players.map(entry => entry.fighter), state.mode, state.arena, { online: state });
+    await launch([...state.players].sort((a, b) => a.slot - b.slot).map(entry => entry.fighter), state.mode, state.arena, { online: state });
   });
   onlineButton.onclick = lobby.open;
 
@@ -530,7 +601,13 @@ async function boot() {
     try {
       const stage = showArena(arena);
       await stage.ready;
-      const loaded = await Promise.all(ids.map((id, i) => loadFighter(id, i === 0 && practice ? skin : undefined)));
+      const batch = await Promise.allSettled(ids.map((id, i) => loadFighter(id, i === 0 && practice ? skin : undefined)));
+      const loaded = batch.flatMap(item => item.status === 'fulfilled' ? [item.value] : []);
+      const failed = batch.find(item => item.status === 'rejected');
+      if (failed?.status === 'rejected') {
+        loaded.forEach(model => model.dispose());
+        throw failed.reason;
+      }
       const connection = online ? await connectRound(online).catch(error => {
         loaded.forEach(model => model.dispose());
         throw error;
@@ -544,7 +621,7 @@ async function boot() {
       trainingHud.reset();
       rewardedRound = undefined;
       objectiveArt?.dispose();
-      objectiveArt = match.objective ? createObjectiveArt(match.objective) : undefined;
+      objectiveArt = match.objective ? createObjectiveArt(match.objective, arena) : undefined;
       if (objectiveArt) scene.add(objectiveArt.root);
       announcedGoals = [0, 0];
       showModels(loaded);
@@ -629,6 +706,7 @@ async function boot() {
     updateArenaChoice();
     document.body.classList.remove('in-match');
     rings.forEach(ring => { ring.visible = false; });
+    playerPointer.visible = false;
     callout.textContent = '';
     if (online) lobby.open();
     else navigation[0].focus({ preventScroll: true });
@@ -721,9 +799,11 @@ async function boot() {
         p.card.toggleAttribute('data-critical', health > 0 && health <= 25);
       }
       p.card.toggleAttribute('data-eliminated', Boolean(fighter.eliminated));
-      const state = round.practice ? index !== seat ? 'Rival de práctica' : fighter.eliminated ? 'Reapareces…' : '' :
+      const respawn = fighter.respawnAt > round.tick
+        ? 'Reapareces en ' + Math.ceil((fighter.respawnAt - round.tick) * STEP) + ' s' : 'Reapareces…';
+      const state = round.practice ? index !== seat ? 'Rival de práctica' : fighter.eliminated ? respawn : '' :
         competition || objective ? (competition ? fighter.score + ' KO' : teamNames[teamOf(index, round.fighters.length)]) +
-        (index === seat && fighter.eliminated ? ' · Reapareces…' :
+        (index === seat && fighter.eliminated ? ' · ' + respawn :
           index === seat && fighter.spawnShield > round.tick ? ' · Protección' : '') :
         fighter.eliminated === 'fall' ? 'Fuera' : fighter.eliminated ? 'KO' : '';
       if (p.status.textContent !== state) p.status.textContent = state;
@@ -738,7 +818,7 @@ async function boot() {
     if (round.training) {
       const pad = inputDevice === 'keyboard' ? undefined : padLabels[inputDevice];
       const bindings = touch.available ? { block: 'Bloqueo', parry: 'Parry', dodge: 'Esquiva' } :
-        { block: pad?.lt ?? 'Q', parry: pad?.lb ?? 'E', dodge: pad?.b ?? 'L' };
+        { block: pad?.lt ?? keyLabel(profile.value.keys.guard), parry: pad?.lb ?? keyLabel(profile.value.keys.parry), dodge: pad?.b ?? keyLabel(profile.value.keys.dodge) };
       trainingHud.update(round, bindings[round.training.drill]);
     }
     if (objective) {
@@ -755,7 +835,7 @@ async function boot() {
         callout.dataset.tone = '';
         callout.removeAttribute('data-small');
         messageTime = 1.15;
-        sound('heavy', 0);
+        roundSound('goal');
       }
       if (football) announcedGoals = [blue, amber];
     }
@@ -807,6 +887,7 @@ async function boot() {
     nextArenaButton.hidden = nextRivalsButton.hidden = disconnected || Boolean(network) || match.practice;
     nextArenaButton.textContent = 'Ir a ' + arenas[nextArena(match.arena)].name;
     if (!disconnected) {
+      roundSound(winner == null ? 'draw' : won ? 'win' : 'loss');
       const elapsedSeconds = Math.floor(match.tick * STEP);
       const time = Math.floor(elapsedSeconds / 60) + ':' + String(elapsedSeconds % 60).padStart(2, '0');
       const result = winner === null ? 'Empate' : won ? 'Victoria' : 'Derrota';
@@ -853,8 +934,11 @@ async function boot() {
       const dx = event.point.x - player.x;
       const distance = Math.hypot(dx, event.point.z - player.z);
       if (distance < 12) sound(event.kind, dx);
-      const message = messages[event.kind];
-      const nearby = distance < 5;
+      const involved = event.subject === seat || event.instigator === seat;
+      const nearby = event.subject === undefined ? distance < 5 : involved;
+      const credited = event.instigator === seat && (event.kind === 'ko' || event.kind === 'fall');
+      const message = credited && event.subject !== undefined
+        ? '¡ELIMINASTE A ' + match!.fighters[event.subject].id.toUpperCase() + '!' : messages[event.kind];
       if (message && nearby && !match?.training) {
         callout.textContent = message;
         callout.dataset.tone = event.kind === 'block' || event.kind === 'parry' ? 'defense' : '';
@@ -1020,10 +1104,20 @@ async function boot() {
         const tick = match!.tick + (match!.result === undefined ? fraction : finishTime / STEP);
         model.root.visible = !f.eliminated || (f.eliminated === 'ko' && tick < (f.move?.ends ?? 0) + 35);
         const foot = model.update(f, tick, dt, smooth);
-        if (foot && active() && !f.eliminated) sound(foot, p.x);
+        if (foot && active() && !f.eliminated) {
+          const listener = match!.fighters[seat].eliminated ? tracked : match!.fighters[seat].body.translation();
+          if (Math.hypot(p.x - listener.x, p.z - listener.z) < 12) sound(foot, p.x - listener.x);
+        }
         const ring = rings[index];
         ring.position.set(smooth.x, .026, smooth.z);
         ring.visible = f.grounded && !f.eliminated;
+        if (index === seat) {
+          playerPointer.visible = !f.eliminated;
+          playerPointer.position.set(smooth.x + Math.sin(f.angle) * .79, smooth.y - BODY_HEIGHT + .08,
+            smooth.z + Math.cos(f.angle) * .79);
+          playerPointer.rotation.order = 'YXZ';
+          playerPointer.rotation.y = f.angle;
+        }
         const signal = match!.training && index !== seat && match!.training.phase === 'telegraph';
         const color = match!.objective ? teamColors[teamOf(index, models.length)] : index === seat ? 0xffe09b : 0xe18b66;
         const cueColor = trainingHud.cue === 'window' ? 0x9af9db : 0xffca88;

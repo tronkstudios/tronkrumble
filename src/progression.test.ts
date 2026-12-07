@@ -89,3 +89,15 @@ test('difficulty is persisted and legacy times remain in the Normal category', (
   assert.deepEqual(won.records, { [normal]: 3000, [expert]: 4100 });
   assert.equal(readProfile('{"difficulty":"bad"}').difficulty, 'normal');
 });
+
+test('older profiles keep standard controls and malformed bindings recover together', () => {
+  const original = readProfile(null);
+  assert.equal(original.keys.jump, 'Space');
+  assert.equal(original.performanceMode, false);
+  const keys = { ...original.keys, jump: 'ArrowUp' };
+  const saved = readProfile(JSON.stringify({ keys, performanceMode: true }));
+  assert.deepEqual(saved.keys, keys);
+  assert.equal(saved.performanceMode, true);
+  assert.deepEqual(readProfile(JSON.stringify({ keys: { ...keys, down: 'ArrowUp' } })).keys, original.keys);
+  assert.deepEqual(readProfile(JSON.stringify({ keys: { ...keys, up: 'Escape' } })).keys, original.keys);
+});

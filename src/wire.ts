@@ -63,6 +63,7 @@ export function readFrame(value: unknown): Frame | undefined {
   for (const raw of data.effects) {
     const effect = record(raw);
     if (!effect || !effects.includes(String(effect.kind)) || !point(effect.point) || !bounded(effect.angle, -Math.PI, Math.PI)
+      || [effect.subject, effect.instigator].some(slot => slot !== undefined && (!bounded(slot, 0, PARTY_SIZE - 1) || !Number.isInteger(slot)))
       || (effect.attack !== undefined && effect.attack !== 'jab' && effect.attack !== 'heavy')) return;
   }
   return value as Frame;

@@ -8,6 +8,7 @@ import { founderSkins, mountFounderSkin, type FounderSkinId } from './founder-sk
 const loader = new GLTFLoader();
 const base = import.meta.env.BASE_URL + 'models/animated/';
 const cache = new Map<FighterId, ReturnType<GLTFLoader['loadAsync']>>();
+const fits = new Map<FighterId, { scale: number; offset: T.Vector3 }>();
 let orientations: Promise<Record<FighterId, number>> | undefined;
 
 export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
@@ -31,14 +32,20 @@ export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
   root.add(pivot);
   pivot.add(model);
   model.rotation.y = -angles[id];
-  model.updateWorldMatrix(true, true);
-  const bounds = new T.Box3().setFromObject(model, true);
-  const height = bounds.max.y - bounds.min.y;
-  if (!Number.isFinite(height) || height <= 0) throw new Error('Modelo sin volumen: ' + id);
-  const scale = 2.15 / height;
-  const center = bounds.getCenter(new T.Vector3());
-  pivot.scale.setScalar(scale);
-  pivot.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+  let fit = fits.get(id);
+  if (!fit) {
+    model.updateWorldMatrix(true, true);
+    const bounds = new T.Box3().setFromObject(model, true);
+    const height = bounds.max.y - bounds.min.y;
+    if (!Number.isFinite(height) || height <= 0) throw new Error('Modelo sin volumen: ' + id);
+    const scale = 2.15 / height;
+    const center = bounds.getCenter(new T.Vector3());
+    fit = { scale, offset: new T.Vector3(-center.x, -bounds.min.y, -center.z).multiplyScalar(scale) };
+    fits.set(id, fit);
+  }
+  pivot.scale.setScalar(fit.scale);
+  pivot.position.copy(fit.offset);
+  const rigs = new Set<T.Skeleton>();
 
   let bones = 0;
   let skinned = 0;
@@ -51,6 +58,7 @@ export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
     if (object instanceof T.SkinnedMesh) {
       object.castShadow = true;
       object.frustumCulled = false;
+      rigs.add(object.skeleton);
       skinned++;
     }
   });
@@ -102,6 +110,7 @@ export async function loadFighter(id: FighterId, skin?: FounderSkinId) {
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
       skeleton.dispose();
+      rigs.forEach(rig => rig.dispose());
       disposeCostume?.();
     },
     get activeClip() { return action?.getClip().name; },

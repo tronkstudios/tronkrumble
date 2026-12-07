@@ -39,7 +39,7 @@ export class Match {
   readonly fighters: Fighter[];
   readonly objective?: Objective;
   readonly training?: DefenseTraining;
-  readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack }[] = [];
+  readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack; subject?: number; instigator?: number }[] = [];
   tick = 0;
   result: number | null | undefined;
   private readonly botDecision: number[] = [];
@@ -100,8 +100,9 @@ export class Match {
       grounded: false, guard: false, sprinting: false, recoil: 0, lockedUntil: 0, score: 0, respawnAt: 0, spawnShield: 0 };
   }
 
-  private emit(kind: Effect, fighter: Fighter, angle = fighter.angle, attack?: Attack) {
-    this.events.push({ kind, point: fighter.body.translation(), angle, attack });
+  private emit(kind: Effect, fighter: Fighter, angle = fighter.angle, attack?: Attack, instigator?: Fighter) {
+    this.events.push({ kind, point: fighter.body.translation(), angle, attack, subject: this.fighters.indexOf(fighter),
+      instigator: instigator && this.fighters.indexOf(instigator) });
   }
 
   private prepare(f: Fighter, rival: Fighter | undefined, input: MoveInput, controlled: boolean) {
@@ -215,7 +216,7 @@ export class Match {
     if (outcome === 'parry') {
       f.move = { kind: 'hurt', since: this.tick, ends: this.tick + 31 };
       f.lockedUntil = this.tick + 31;
-      this.emit('parry', other, f.angle, move);
+      this.emit('parry', other, f.angle, move, f);
       return;
     }
     const blocked = outcome === 'block';
@@ -223,7 +224,7 @@ export class Match {
     if (outcome === 'break') other.stamina = 0;
     const wasAlive = other.hp > 0;
     other.hp = Math.max(0, other.hp - (blocked ? 0 : spec.damage));
-    this.emit(outcome === 'hit' ? move : outcome, other, f.angle, move);
+    this.emit(outcome === 'hit' ? move : outcome, other, f.angle, move, f);
     const force = spec.force * (blocked ? .23 : 1 + (100 - other.hp) / 135);
     const fallbackX = Math.sin(f.angle), fallbackZ = Math.cos(f.angle);
     other.body.setLinvel({ x: (distance ? dx / distance : fallbackX) * force,
@@ -428,8 +429,9 @@ export class Match {
       f.guard = f.sprinting = false;
       f.respawnAt = this.tick + 105;
       f.body.setEnabled(false);
-      if (f.lastHit && this.tick - f.lastHit.tick < 240) this.fighters[f.lastHit.by].score++;
-      this.emit(reason, f);
+      const scorer = f.lastHit && this.tick - f.lastHit.tick < 240 ? this.fighters[f.lastHit.by] : undefined;
+      if (scorer) scorer.score++;
+      this.emit(reason, f, f.angle, undefined, scorer);
     }
     if (this.objective) {
       const goal = this.objective.update(oldBall, this.fighters.map(f => ({ position: f.body.translation(), playing: !f.eliminated })));

@@ -154,7 +154,8 @@
               <button id="mute" class="quiet audio-button" type="button" aria-pressed="false">Sonido activo</button>
             </section>
             <section class="option-box" aria-labelledby="camera-title">
-              <h3 id="camera-title">Cámara</h3>
+              <h3 id="camera-title">Imagen</h3>
+              <label><input id="performance-mode" type="checkbox"> Priorizar rendimiento</label><br>
               <label><input id="camera-shake" type="checkbox"> Sacudidas en impactos</label>
             </section>
             <section class="option-box" aria-labelledby="input-title">
@@ -274,6 +275,11 @@
             <tr><th>Mostrar u ocultar rendimiento</th><td><kbd>F3</kbd></td><td>—</td></tr>
           </tbody>
         </table>
+        <details id="key-editor"><summary>Personalizar teclado</summary>
+          <div id="key-grid"></div>
+          <p id="key-message" role="status"></p>
+          <button type="button" class="quiet" id="reset-keys">Restaurar teclas</button>
+        </details>
         <div class="pause-actions">
           <button id="restart-match" class="quiet" type="button" hidden>Reiniciar partida</button>
           <button id="leave-match" class="quiet" type="button" hidden>Salir de la partida</button>

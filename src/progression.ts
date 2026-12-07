@@ -2,6 +2,8 @@ import { arenas, type ArenaId } from './arenas';
 import { difficultyIds, readDifficulty, type Difficulty } from './ai';
 import { modes, roster, STEP, type FighterId, type ModeId } from './rules';
 
+import { readKeys, type KeyMap } from './keyboard';
+
 type NormalRecordKey = `${ModeId}/${ArenaId}`;
 type RecordKey = NormalRecordKey | `${NormalRecordKey}/${Exclude<Difficulty, 'normal'>}`;
 type PersonalRecords = Partial<Record<RecordKey, number>>;
@@ -44,7 +46,7 @@ export type Profile = {
   fichas: number; prismas: number; xp: number; unlocked: FighterId[]; active: FighterId;
   frames: FrameId[]; frame: FrameId; claimed: number[];
   volume: number; muted: boolean; shake: boolean;
-  records: PersonalRecords;
+  records: PersonalRecords; keys: KeyMap; performanceMode: boolean;
   difficulty: Difficulty;
 };
 type Change =
@@ -53,7 +55,7 @@ type Change =
   | { kind: 'frame'; id: FrameId }
   | { kind: 'equip'; id: FrameId }
   | { kind: 'claim'; level: number }
-  | { kind: 'options'; options: Partial<Pick<Profile, 'volume' | 'muted' | 'shake' | 'difficulty'>> };
+  | { kind: 'options'; options: Partial<Pick<Profile, 'volume' | 'muted' | 'shake' | 'difficulty' | 'keys' | 'performanceMode'>> };
 
 const starters = roster.filter(id => fighterPrices[id] === 0);
 const amount = (value: unknown, max = 999999) =>
@@ -73,7 +75,7 @@ export function readProfile(raw: string | null, reducedMotion = false): Profile 
   }
   return {
     fichas: amount(saved.fichas), prismas: amount(saved.prismas), xp, records,
-    difficulty: readDifficulty(saved.difficulty),
+    difficulty: readDifficulty(saved.difficulty), keys: readKeys(saved.keys), performanceMode: saved.performanceMode === true,
     unlocked, active: saved.active && unlocked.includes(saved.active) ? saved.active : 'bronko',
     frames: owned, frame: saved.frame && owned.includes(saved.frame) ? saved.frame : 'standard',
     claimed: allowed(saved.claimed, season.map((_, i) => i + 1)).filter(level => level * xpPerTier <= xp),

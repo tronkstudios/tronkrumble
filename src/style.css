@@ -586,3 +586,9 @@ body:is([data-screen=pass], [data-screen=shop], [data-screen=options], [data-scr
 .records-table :is(th,td):last-child { text-align: right; }
 .records-table td { font-variant-numeric: tabular-nums; color: var(--mint); }
 .result-actions:has(#next-rivals:not([hidden])) #back { grid-column: 1 / -1; }
+
+#key-editor { margin-block: .7rem; }
+#key-editor summary { cursor: pointer; }
+#key-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)); gap: .35rem; margin-top: .6rem; }
+#key-message { color: var(--mint); }
+#key-grid button { text-align: left; }

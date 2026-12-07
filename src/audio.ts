@@ -125,3 +125,18 @@ export function drillSound(cue: 'ready' | 'window' | 'success' | 'miss') {
   };
   tone(context, master, context.currentTime, notes[cue]);
 }
+
+export function roundSound(cue: 'goal' | 'win' | 'loss' | 'draw') {
+  if (!context || context.state !== 'running' || muted) return;
+  const notes = {
+    goal: [392, 523.25, 783.99],
+    win: [392, 493.88, 587.33, 783.99],
+    loss: [392, 349.23, 293.66],
+    draw: [349.23, 392, 349.23],
+  }[cue];
+  const start = context.currentTime;
+  notes.forEach((frequency, index) => {
+    const duration = index === notes.length - 1 ? .32 : .13;
+    tone(context!, master, start + index * .12, [frequency, frequency, duration, .15]);
+  });
+}

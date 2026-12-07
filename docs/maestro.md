@@ -222,3 +222,7 @@ Cada partida nueva rota quién entra y dónde empieza. Revancha y el cambio de a
 Validación reproducible: `npm run test:balance -- --difficulty=rookie`, `--difficulty=normal` y `--difficulty=expert` recorren dos alineaciones por cada cruce de modo y arena. Las pruebas de navegador cubren persistencia del nivel, filtros de marcas, cambios de rivales, mando y Fútbol en Experto.
 
 Pasaron 49 pruebas automatizadas, la compilación, Chromium con teclado, mando y táctil, la prueba de progresión y las capturas. Las 120 rondas del banco de balance terminaron. En Fútbol cerraron por goles 3 de 10 en Principiante, 8 de 10 en Normal y 6 de 10 en Experto. Los 25 archivos originales coinciden con el manifiesto SHA-256.
+
+## Controles, lectura de partida y carga de revanchas · 0.6
+
+La revisión del 4 de diciembre cubre controles personalizables, pausa al perder el foco, lectura del jugador y del balón, señales de resultado, carga y liberación de modelos y espera en sala. Las pruebas específicas de teclado y resolución se ejecutan con `npm run test:keyboard`. La [auditoría de jugabilidad](auditoria-jugabilidad.md#revisión-integral-del-4-de-diciembre-de-2026) recoge los hallazgos por área y las comprobaciones que requieren jugadores y equipos reales.

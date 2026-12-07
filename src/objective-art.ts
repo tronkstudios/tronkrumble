@@ -1,11 +1,12 @@
 import * as T from 'three';
+import { arenaSupports, type ArenaId } from './arenas';
 import type { Objective } from './objectives';
 import { BALL_RADIUS, GOAL_HALF_WIDTH, GOAL_HEIGHT, HILL_RADIUS } from './objectives';
 import { disposeScenery } from './scenery';
 
 export const teamColors = [0x65bafa, 0xffae51] as const;
 
-export function createObjectiveArt(objective: Objective) {
+export function createObjectiveArt(objective: Objective, arena: ArenaId) {
   const root = new T.Group();
   const z = objective.field.z;
   if (!objective.ball) {
@@ -29,7 +30,10 @@ export function createObjectiveArt(objective: Objective) {
   band.rotation.x = .55;
   ball.add(band);
   ball.castShadow = true;
-  root.add(ball);
+  const landingMarker = new T.Mesh(new T.RingGeometry(.42, .48, 36),
+    new T.MeshBasicMaterial({ color: 0xffe6a3, transparent: true, opacity: .8, depthWrite: false }));
+  landingMarker.rotation.x = -Math.PI / 2;
+  root.add(ball, landingMarker);
   for (const sign of [-1, 1]) {
     const color = teamColors[sign < 0 ? 0 : 1];
     const x = sign * objective.field.goalX;
@@ -51,6 +55,12 @@ export function createObjectiveArt(objective: Objective) {
   return { root, update() {
     const p = objective.ball!.translation();
     ball.position.set(p.x, p.y, p.z);
+    const height = Math.max(0, p.y - BALL_RADIUS);
+    landingMarker.visible = height > .25 && arenaSupports(arena, p.x, p.z);
+    if (landingMarker.visible) {
+      landingMarker.position.set(p.x, .045, p.z);
+      landingMarker.scale.setScalar(1 + Math.min(height, 4) * .15);
+    }
     ball.rotation.z = p.x / BALL_RADIUS;
     ball.rotation.x = p.z / BALL_RADIUS;
   }, dispose: () => disposeScenery(root) };
