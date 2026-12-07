@@ -30,6 +30,7 @@
           <button type="button" data-open="pass">Pase de batalla</button>
           <button type="button" data-open="shop">Tienda</button>
           <button type="button" data-open="options">Opciones</button>
+          <button type="button" data-open="records">Marcas</button>
         </nav>
 
         <section class="home-screen" data-screen="home" aria-labelledby="title">
@@ -54,6 +55,10 @@
             <select id="arena-select" aria-describedby="arena-description"></select>
             <span id="arena-description"></span>
           </label>
+          <label class="arena-picker">Dificultad contra la IA
+            <select id="difficulty" aria-describedby="difficulty-description"></select>
+            <span id="difficulty-description"></span>
+          </label>
           <div class="queue-actions">
             <button id="start" type="button" class="action" disabled><span id="start-label">Jugar contra la IA</span><span aria-hidden="true">→</span></button>
             <button id="online" type="button" class="quiet">Jugar online</button>
@@ -68,6 +73,7 @@
             </select>
             <button id="practice" type="button" class="quiet" disabled>Practicar combate</button>
           </div>
+          <p id="play-record" hidden></p>
           <p id="play-status" role="status"></p>
           <p class="controller-hint"><kbd data-pad-key="a">A</kbd> elegir · ←/→ cambia el mapa o ejercicio</p>
         </section>
@@ -92,6 +98,16 @@
               <label>Empuje <meter id="fighter-force" min="0" max="10"></meter></label>
             </div>
           </div>
+          <section class="founder-callout" id="founder-fitting" aria-labelledby="founder-name" hidden>
+            <div><h3 id="founder-name"></h3><p id="founder-description"></p></div>
+            <div class="founder-actions">
+              <button id="founder-preview" type="button" class="quiet" aria-pressed="false">Vista previa 3D</button>
+              <button id="founder-trial" type="button" class="quiet">Probar en práctica</button>
+            </div>
+            <label id="founder-angle-label" hidden>Girar traje
+              <input id="founder-angle" type="range" min="-180" max="180" value="0" step="5">
+            </label>
+          </section>
           <div class="fighter-unlock" id="fighter-unlock" hidden>
             <p id="unlock-message"></p>
             <button type="button" class="action" id="unlock-fighter"></button>
@@ -119,6 +135,11 @@
         <section class="activity-screen shop-screen" data-screen="shop" aria-labelledby="shop-title" hidden>
           <div class="activity-heading"><h2 id="shop-title">Tienda</h2></div>
           <p class="activity-copy">Usa Prismas del pase para equipar marcos en tu ficha y en tu tarjeta de combate.</p>
+          <section class="founder-shop" aria-labelledby="founder-pack-title">
+            <h3 id="founder-pack-title">Pack Fundador</h3>
+            <p>En preparación. Prueba los dos trajes en 3D y llévalos a la arena de práctica.</p>
+            <ul id="founder-items"></ul>
+          </section>
           <ul id="shop-items" class="reward-grid"></ul>
           <p id="shop-message" class="activity-message" role="status"></p>
         </section>
@@ -133,7 +154,8 @@
               <button id="mute" class="quiet audio-button" type="button" aria-pressed="false">Sonido activo</button>
             </section>
             <section class="option-box" aria-labelledby="camera-title">
-              <h3 id="camera-title">Cámara</h3>
+              <h3 id="camera-title">Imagen</h3>
+              <label><input id="performance-mode" type="checkbox"> Priorizar rendimiento</label><br>
               <label><input id="camera-shake" type="checkbox"> Sacudidas en impactos</label>
             </section>
             <section class="option-box" aria-labelledby="input-title">
@@ -141,6 +163,18 @@
               <button id="show-controls" class="quiet" type="button">Ver controles</button>
             </section>
           </div>
+        </section>
+        <section class="activity-screen records-screen" data-screen="records" aria-labelledby="records-title" hidden>
+          <div class="activity-heading"><h2 id="records-title">Marcas personales</h2></div>
+          <p class="activity-copy">Tus mejores tiempos de victoria contra la IA en este dispositivo.</p>
+          <div class="record-filters">
+            <label>Modo <select id="records-mode"></select></label>
+            <label>Dificultad <select id="records-difficulty"></select></label>
+          </div>
+          <table class="records-table">
+            <thead><tr><th scope="col">Arena</th><th scope="col">Mejor tiempo</th></tr></thead>
+            <tbody id="records-body"></tbody>
+          </table>
         </section>
       </section>
 
@@ -156,6 +190,18 @@
         </div>
         <div id="hud-roster" role="group" aria-label="Rivales"></div>
         <div id="hud-self" role="group" aria-label="Tu luchador"></div>
+      </section>
+      <section id="touch-controls" aria-label="Controles táctiles" hidden>
+        <div id="touch-stick" role="group" aria-label="Palanca de movimiento"><span></span></div>
+        <div class="touch-actions" role="group" aria-label="Acciones de combate">
+          <button type="button" data-touch="guard">Bloqueo</button>
+          <button type="button" data-touch="parry">Parry</button>
+          <button type="button" data-touch="dodge">Esquiva</button>
+          <button type="button" data-touch="jab">Golpe</button>
+          <button type="button" data-touch="heavy">Fuerte</button>
+          <button type="button" data-touch="jump">Salto</button>
+          <button type="button" data-touch="sprint">Correr</button>
+        </div>
       </section>
       <section id="training-hud" aria-label="Ejercicio defensivo" hidden>
         <div class="training-heading"><strong id="training-title"></strong><span id="training-count"></span></div>
@@ -198,10 +244,14 @@
             </dl>
             <p id="round-tip" hidden></p>
           </section>
+          <dl id="round-summary" hidden></dl>
           <p id="round-reward" hidden></p>
+          <p id="round-record" role="status" hidden></p>
           <p id="result-status" role="status"></p>
           <div class="result-actions">
-            <button id="again" class="action" type="button">Revancha</button>
+            <button id="again" class="action" type="button">Revancha <span aria-hidden="true">↗</span></button>
+            <button id="next-arena" class="quiet" type="button" hidden>Otra arena</button>
+            <button id="next-rivals" class="quiet" type="button" hidden>Nuevos rivales</button>
             <button id="back" class="quiet" type="button">Volver al inicio</button>
           </div>
           <button id="result-practice" class="quiet" type="button" hidden>Practicar bloqueo</button>
@@ -246,6 +296,11 @@
             <tr><th>Mostrar u ocultar rendimiento</th><td><kbd>F3</kbd></td><td>—</td></tr>
           </tbody>
         </table>
+        <details id="key-editor"><summary>Personalizar teclado</summary>
+          <div id="key-grid"></div>
+          <p id="key-message" role="status"></p>
+          <button type="button" class="quiet" id="reset-keys">Restaurar teclas</button>
+        </details>
         <div class="pause-actions">
           <button id="restart-match" class="quiet" type="button" hidden>Reiniciar partida</button>
           <button id="leave-match" class="quiet" type="button" hidden>Salir de la partida</button>

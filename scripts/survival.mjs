@@ -32,7 +32,24 @@ try {
   assert.equal(await page.locator('#home-name').textContent(), 'pico');
   await page.locator('[data-open=shop]').click();
   assert.equal(await page.locator('#founder-pack, #founder-skins').count(), 0);
-  assert.equal(await page.getByText('Pack Fundador', { exact: true }).count(), 0);
+  await page.getByRole('heading', { name: 'Pack Fundador' }).waitFor();
+  assert.equal(await page.locator('#founder-items li').count(), 2);
+  await page.getByRole('button', { name: 'Ver Farol Abisal' }).click();
+  await page.waitForFunction(() => window.rumbleInspect()?.ready && window.rumbleInspect().models[0]?.skin);
+  const fitting = await page.evaluate(() => window.rumbleInspect().models[0].skin);
+  await page.locator('#founder-trial').click();
+  await page.waitForFunction(skin => {
+    const round = window.rumbleInspect();
+    return round.practice && round.fighters?.length === 2 && round.models[0].skin === skin && round.tick > 0;
+  }, fitting);
+  await page.locator('#controls').click();
+  await page.locator('#restart-match').click();
+  await page.waitForFunction(skin => window.rumbleInspect().practice && window.rumbleInspect().models[0].skin === skin &&
+    !document.getElementById('bindings').open, fitting);
+  await page.locator('#controls').click();
+  await page.locator('#leave-match').click();
+  await ready();
+  await page.locator('[data-open=shop]').click();
   await page.locator('#shop-items li').first().waitFor({ state: 'visible' });
   assert.equal(await page.locator('#frame-ember').textContent(), 'Equipado');
 

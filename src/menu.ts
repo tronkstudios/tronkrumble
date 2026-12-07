@@ -1,6 +1,10 @@
-import { frameIds, frames, season, totalXp, xpPerTier, type createProfileStore, type Profile } from './progression';
+import { frameIds, formatRecord, frames, recordKey, season, totalXp, xpPerTier, type createProfileStore, type Profile } from './progression';
 
-export const menuScreens = ['home', 'fighters', 'pass', 'shop', 'options'] as const;
+import { arenas, type ArenaId } from './arenas';
+import { difficulties, readDifficulty } from './ai';
+import { modes, type ModeId } from './rules';
+
+export const menuScreens = ['home', 'fighters', 'pass', 'shop', 'options', 'records'] as const;
 export type MenuScreen = typeof menuScreens[number];
 const byId = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 
@@ -83,5 +87,28 @@ export function mountProgression(store: ReturnType<typeof createProfileStore>) {
         : profile.prismas < price ? price + ' Prismas · Saldo insuficiente' : 'Comprar · ' + price + ' Prismas';
     }
   }
+  store.subscribe(refresh);
+}
+
+export function mountRecords(store: ReturnType<typeof createProfileStore>) {
+  const mode = byId<HTMLSelectElement>('records-mode');
+  const difficulty = byId<HTMLSelectElement>('records-difficulty');
+  for (const [id, info] of Object.entries(modes)) mode.add(new Option(info.name, id));
+  for (const [id, info] of Object.entries(difficulties)) difficulty.add(new Option(info.name, id));
+  difficulty.value = store.value.difficulty;
+  const body = byId('records-body');
+  function refresh() {
+    body.replaceChildren(...(Object.keys(arenas) as ArenaId[]).map(arena => {
+      const row = document.createElement('tr');
+      const heading = document.createElement('th'), value = document.createElement('td');
+      heading.scope = 'row';
+      heading.textContent = arenas[arena].name;
+      const best = store.value.records[recordKey(mode.value as ModeId, arena, readDifficulty(difficulty.value))];
+      value.textContent = best ? formatRecord(best) : 'Sin marca';
+      row.append(heading, value);
+      return row;
+    }));
+  }
+  mode.onchange = difficulty.onchange = refresh;
   store.subscribe(refresh);
 }

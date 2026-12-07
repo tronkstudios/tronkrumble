@@ -30,6 +30,9 @@ test('online messages validate bounded inputs and patch all eight fighters', () 
       if (index === 1) return { ...fighter, lost: 'fall' as const };
       return fighter;
     });
+    const contact = { kind: 'parry', point: good.fighters[0].p, angle: 0, subject: 0, instigator: 6 };
+    assert.ok(readFrame({ ...good, effects: [contact] }));
+    assert.equal(readFrame({ ...good, effects: [{ ...contact, subject: 8 }] }), undefined);
     const protectedFrame = readFrame({ ...good, fighters });
     assert.ok(protectedFrame);
     installFrame(b, protectedFrame);

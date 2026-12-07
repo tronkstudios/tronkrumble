@@ -43,11 +43,23 @@ export function setupLobby(selection: () => { fighter: FighterId; mode: ModeId; 
     ready.hidden = lobby.you !== 0;
     ready.disabled = lobby.players.length !== PARTY_SIZE;
     status(lobby.players.length === PARTY_SIZE ? 'Sala completa.' : 'Comparte el código con los demás jugadores.');
+    poll(lobby, 1400);
+  }
+  function poll(lobby: Lobby, delay: number) {
     const token = generation;
     polling = setTimeout(() => {
       if (token !== generation || busy) return;
-      void operation(async () => display((await room('lobby', { room_code: lobby.code }))!));
-    }, 1400);
+      void operation(async () => {
+        let updated: Lobby;
+        try { updated = (await room('lobby', { room_code: lobby.code }))!; }
+        catch {
+          status('Se perdió el contacto con la sala. Reconectando…');
+          poll(lobby, Math.min(delay * 2, 8000));
+          return;
+        }
+        await display(updated);
+      });
+    }, delay);
   }
   async function operation(operation: () => Promise<void>) {
     if (busy) return;

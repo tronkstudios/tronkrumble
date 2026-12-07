@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { localLineup } from './ai';
 import { arenas, arenaSteering, arenaSupports, dock, type ArenaId } from './arenas';
 import { Match, neutral, type MoveInput } from './match';
 import { BALL_RADIUS, GOAL_HALF_WIDTH, GOAL_HEIGHT, HILL_RADIUS } from './objectives';
@@ -501,4 +502,54 @@ test('releasing a guard before impact is early and attack input stays out of def
     assert.equal(training.outcome, 'early');
     assert.ok(player.hp < 100);
   } finally { match.world.free(); }
+});
+
+test('expert bots read a committed strike and rookie bots leave it open', () => {
+  for (const difficulty of ['rookie', 'expert'] as const) {
+    const match = new Match(['bronko', 'bur'], 'score', 'turbine', false, undefined, difficulty);
+    try {
+      arrange(match);
+      const [player, rival] = match.fighters;
+      const strike = attackSpec('heavy', player.id);
+      // The bot's deterministic pattern chooses a parry for a strike started on tick 35.
+      match.tick = 34;
+      match.step(act('heavy'), neutral);
+      step(match, strike.active - 6, neutral, neutral);
+      assert.equal(rival.hp, 100);
+      for (let i = 0; i <= 10; i++) match.step([neutral]);
+      if (difficulty === 'expert') {
+        assert.ok(match.events.some(event => event.kind === 'parry'));
+        assert.equal(rival.hp, 100);
+        assert.equal(rival.stamina, 81);
+      } else {
+        assert.equal(rival.hp, 100 - strike.damage);
+      }
+    } finally { match.world.free(); }
+  }
+});
+
+test('each rival rotation changes the lineup without moving the player seat or duplicating fighters', () => {
+  const absent = new Set<string>();
+  for (let next = 0; next < roster.length - 1; next++) {
+    const ids = localLineup('pico', next);
+    assert.equal(ids[0], 'pico');
+    assert.equal(new Set(ids).size, PARTY_SIZE);
+    absent.add(roster.find(id => !ids.includes(id))!);
+  }
+  assert.equal(absent.size, roster.length - 1);
+  assert.deepEqual(localLineup('pico', roster.length - 1), localLineup('pico', 0));
+});
+
+test('expert football bots attempt a longer shot within their existing reach', () => {
+  for (const difficulty of ['normal', 'expert'] as const) {
+    const match = new Match(['rusty', 'pico'], 'football', 'turbine', false, undefined, difficulty);
+    try {
+      const [shooter, other] = match.fighters;
+      shooter.body.setTranslation({ x: -2.22, y: BODY_HEIGHT, z: 0 }, true);
+      other.body.setTranslation({ x: 6, y: BODY_HEIGHT, z: 3 }, true);
+      match.step([undefined, neutral]);
+      assert.equal(shooter.move?.kind, difficulty === 'expert' ? 'heavy' : undefined);
+      assert.equal(shooter.hp, 100);
+    } finally { match.world.free(); }
+  }
 });

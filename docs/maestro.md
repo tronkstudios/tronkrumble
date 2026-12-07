@@ -213,3 +213,38 @@ La prueba de lanzamiento debe cubrir inicio sin conexión, controles con mando, 
 - Pruebas online con latencia real y un servidor autoritativo dedicado para competición. Las salas privadas de este corte usan al anfitrión como autoridad de la partida.
 - Balance entre luchadores, trabajo adicional de animación y mezcla sonora en hardware real, soporte táctil, validación del mando en hardware real y revisión del rendimiento en equipos de gama baja.
 - Paquete y pruebas de distribución para Steam, confirmación de los derechos comerciales de los activos, catálogo de cosméticos y pases de batalla.
+
+
+## Prototipo de Pack Fundador · 0.6
+
+La tienda y el selector presentan Guardamareas para Bronko y Farol Abisal para Rusty. Las hombreras, brazales y estandarte del primero y el casco con farol, peto y depósitos del segundo son geometría original vinculada al esqueleto en el cliente. Se pueden girar en el selector y probar gratis en práctica, incluso antes de desbloquear al luchador. La prueba no altera atributos, físicas, Fichas ni XP. El prototipo no registra compras ni equipamiento en partidas normales.
+
+Las victorias contra la IA guardan el mejor tiempo personal por modo y arena en el perfil local. La marca aparece al seleccionar la partida y en el resultado, incluso después de una derrota si ya había una victoria registrada. Los récords no cambian las recompensas existentes.
+
+
+## Resultado de ronda y controles táctiles · 0.6
+
+El final de partida muestra victoria, derrota o empate, un dato del modo y el tiempo de juego. En las rondas contra la IA se puede repetir o empezar en la siguiente arena con la misma selección desde el resultado. La pausa, los premios y las marcas personales conservan sus reglas.
+
+En pantallas táctiles hay una palanca analógica y botones que admiten dos dedos simultáneos. Teclado, mando y pantalla comparten el mismo formato de entrada. La pausa y la cancelación del gesto limpian la entrada activa. El [plan de entrega](entrega-y-lanzamiento.md#prueba-de-juego-y-evidencia-para-la-entrega) incluye una prueba con personas para medir la repetición voluntaria de rondas.
+
+
+## Dificultad, rotación y marcas personales · 0.6
+
+Las partidas contra la IA tienen tres niveles. Principiante deja más tiempo entre ataques y reduce la presión al acercarse. Normal conserva el ritmo anterior. Experto se acerca antes y, ante algunos ataques que ya han comenzado y podrían alcanzarle, bloquea o desvía el golpe dentro de la ventana normal. Los niveles cambian las decisiones, con las mismas reglas de daño, resistencia y alcance. En Fútbol, Experto se adelanta al balón en movimiento y aprovecha la parte exterior del alcance de sus remates.
+
+Cada partida nueva rota quién entra y dónde empieza. Revancha y el cambio de arena conservan el plantel y la dificultad. Desde el resultado, «Nuevos rivales» cambia la alineación con el mismo modo, arena y dificultad. La pestaña «Marcas» permite consultar los tiempos de victoria guardados en este dispositivo por modo, arena y dificultad. Los datos anteriores siguen accesibles en Normal.
+
+Validación reproducible: `npm run test:balance -- --difficulty=rookie`, `--difficulty=normal` y `--difficulty=expert` recorren dos alineaciones por cada cruce de modo y arena. Las pruebas de navegador cubren persistencia del nivel, filtros de marcas, cambios de rivales, mando y Fútbol en Experto.
+
+Pasaron 49 pruebas automatizadas, la compilación, Chromium con teclado, mando y táctil, la prueba de progresión y las capturas. Las 120 rondas del banco de balance terminaron. En Fútbol cerraron por goles 3 de 10 en Principiante, 8 de 10 en Normal y 6 de 10 en Experto. Los 25 archivos originales coinciden con el manifiesto SHA-256.
+
+## Controles, lectura de partida y carga de revanchas · 0.6
+
+La revisión del 4 de diciembre cubre controles personalizables, pausa al perder el foco, lectura del jugador y del balón, señales de resultado, carga y liberación de modelos y espera en sala. Las pruebas específicas de teclado y resolución se ejecutan con `npm run test:keyboard`. La [auditoría de jugabilidad](auditoria-jugabilidad.md#revisión-integral-del-4-de-diciembre-de-2026) recoge los hallazgos por área y las comprobaciones que requieren jugadores y equipos reales.
+
+## Integración de las dos líneas de desarrollo · 7 de diciembre
+
+La cuenta atrás y el reintento de carga de la rama principal funcionan con las alineaciones rotatorias y la dificultad elegida. La revancha conserva los ocho puestos. El acceso a «Practicar bloqueo» desde una eliminación abre un duelo con dos participantes. La tienda permite probar las dos skins con accesorios en 3D y el cargador conserva el traje al reiniciar la práctica. El selector recupera las entradas individuales, la respiración y el parpadeo de los retratos con respeto a la preferencia de movimiento reducido.
+
+En la versión integrada pasaron 52 pruebas unitarias, la compilación y el manifiesto SHA-256. Chromium verificó la carga tras un 503 simulado, una ronda completa y su revancha, la prueba del traje, el cambio de arena y las recompensas, el mando simulado, el multitáctil, el teclado reasignado y el panel F3. Se generaron las capturas del selector y de la arena. La validación online con ocho cuentas de Steam sigue pendiente.

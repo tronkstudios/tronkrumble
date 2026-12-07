@@ -60,6 +60,9 @@ try {
   assert.ok(await page.locator('.controller-hint').isVisible());
   console.log('Navegación por luchadores, modos y mapas con cruceta.');
   if (process.env.SCREENSHOTS_DIR) await page.screenshot({path: process.env.SCREENSHOTS_DIR + '/mando-menu.png'});
+  await tap(13, () => focusIs('#difficulty'));
+  await tap(15, () => page.waitForFunction(() => document.querySelector('#difficulty').value === 'expert'));
+  await tap(14, () => page.waitForFunction(() => document.querySelector('#difficulty').value === 'normal'));
   await tap(13, () => focusIs('#start'));
   await tap(13, () => focusIs('#online'));
   await tap(13, () => focusIs('#training-select'));

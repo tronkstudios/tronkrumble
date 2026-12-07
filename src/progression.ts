@@ -1,4 +1,23 @@
-import { roster, type FighterId } from './rules';
+import { arenas, type ArenaId } from './arenas';
+import { difficultyIds, readDifficulty, type Difficulty } from './ai';
+import { modes, roster, STEP, type FighterId, type ModeId } from './rules';
+
+import { readKeys, type KeyMap } from './keyboard';
+
+type NormalRecordKey = `${ModeId}/${ArenaId}`;
+type RecordKey = NormalRecordKey | `${NormalRecordKey}/${Exclude<Difficulty, 'normal'>}`;
+type PersonalRecords = Partial<Record<RecordKey, number>>;
+export const recordKey = (mode: ModeId, arena: ArenaId, difficulty: Difficulty = 'normal'): RecordKey =>
+  difficulty === 'normal' ? `${mode}/${arena}` : `${mode}/${arena}/${difficulty}`;
+const recordKeys = (Object.keys(modes) as ModeId[]).flatMap(mode =>
+  (Object.keys(arenas) as ArenaId[]).flatMap(arena => difficultyIds.map(level => recordKey(mode, arena, level))));
+const validTime = (ticks: unknown): ticks is number =>
+  typeof ticks === 'number' && Number.isSafeInteger(ticks) && ticks > 0;
+export function formatRecord(ticks: number) {
+  const centiseconds = Math.floor(ticks * STEP * 100);
+  return [Math.floor(centiseconds / 6000), Math.floor(centiseconds / 100) % 60]
+    .map(value => String(value).padStart(2, '0')).join(':') + '.' + String(centiseconds % 100).padStart(2, '0');
+}
 
 export const profileKey = 'tronk-rumble.profile.v1';
 export const fighterPrices: Record<FighterId, number> = {
@@ -27,14 +46,16 @@ export type Profile = {
   fichas: number; prismas: number; xp: number; unlocked: FighterId[]; active: FighterId;
   frames: FrameId[]; frame: FrameId; claimed: number[];
   volume: number; muted: boolean; shake: boolean;
+  records: PersonalRecords; keys: KeyMap; performanceMode: boolean;
+  difficulty: Difficulty;
 };
 type Change =
-  | { kind: 'round'; won: boolean }
+  | { kind: 'round'; won: boolean; record?: { key: RecordKey; ticks: number } }
   | { kind: 'fighter'; id: FighterId }
   | { kind: 'frame'; id: FrameId }
   | { kind: 'equip'; id: FrameId }
   | { kind: 'claim'; level: number }
-  | { kind: 'options'; options: Partial<Pick<Profile, 'volume' | 'muted' | 'shake'>> };
+  | { kind: 'options'; options: Partial<Pick<Profile, 'volume' | 'muted' | 'shake' | 'difficulty' | 'keys' | 'performanceMode'>> };
 
 const starters = roster.filter(id => fighterPrices[id] === 0);
 const amount = (value: unknown, max = 999999) =>
@@ -47,8 +68,14 @@ export function readProfile(raw: string | null, reducedMotion = false): Profile 
   const unlocked = [...new Set<FighterId>([...starters, ...allowed(saved.unlocked, roster)])];
   const owned = [...new Set<FrameId>(['standard', ...allowed(saved.frames, frameIds)])];
   const xp = amount(saved.xp, totalXp);
+  const records: PersonalRecords = {};
+  for (const key of recordKeys) {
+    const ticks = saved.records?.[key];
+    if (validTime(ticks)) records[key] = ticks;
+  }
   return {
-    fichas: amount(saved.fichas), prismas: amount(saved.prismas), xp,
+    fichas: amount(saved.fichas), prismas: amount(saved.prismas), xp, records,
+    difficulty: readDifficulty(saved.difficulty), keys: readKeys(saved.keys), performanceMode: saved.performanceMode === true,
     unlocked, active: saved.active && unlocked.includes(saved.active) ? saved.active : 'bronko',
     frames: owned, frame: saved.frame && owned.includes(saved.frame) ? saved.frame : 'standard',
     claimed: allowed(saved.claimed, season.map((_, i) => i + 1)).filter(level => level * xpPerTier <= xp),
@@ -61,7 +88,12 @@ export function progress(state: Profile, change: Change): Profile {
   switch (change.kind) {
     case 'round': {
       const reward = roundRewards(change.won);
-      return { ...state, fichas: amount(state.fichas + reward.fichas), xp: amount(state.xp + reward.xp, totalXp) };
+      const { record } = change;
+      const records = change.won && record && recordKeys.includes(record.key) &&
+        validTime(record.ticks) && record.ticks < (state.records[record.key] ?? Infinity)
+        ? { ...state.records, [record.key]: record.ticks }
+        : state.records;
+      return { ...state, records, fichas: amount(state.fichas + reward.fichas), xp: amount(state.xp + reward.xp, totalXp) };
     }
     case 'fighter': {
       if (state.unlocked.includes(change.id)) return { ...state, active: change.id };
