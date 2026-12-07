@@ -246,3 +246,5 @@ La revisión del 4 de diciembre cubre controles personalizables, pausa al perder
 ## Integración de las dos líneas de desarrollo · 7 de diciembre
 
 La cuenta atrás y el reintento de carga de la rama principal funcionan con las alineaciones rotatorias y la dificultad elegida. La revancha conserva los ocho puestos. El acceso a «Practicar bloqueo» desde una eliminación abre un duelo con dos participantes. La tienda permite probar las dos skins con accesorios en 3D y el cargador conserva el traje al reiniciar la práctica. El selector recupera las entradas individuales, la respiración y el parpadeo de los retratos con respeto a la preferencia de movimiento reducido.
+
+En la versión integrada pasaron 52 pruebas unitarias, la compilación y el manifiesto SHA-256. Chromium verificó la carga tras un 503 simulado, una ronda completa y su revancha, la prueba del traje, el cambio de arena y las recompensas, el mando simulado, el multitáctil, el teclado reasignado y el panel F3. Se generaron las capturas del selector y de la arena. La validación online con ocho cuentas de Steam sigue pendiente.
