@@ -656,3 +656,11 @@ body:is([data-screen=pass], [data-screen=shop], [data-screen=options], [data-scr
     to { opacity: 1; translate: 0 0; }
   }
 }
+
+#round-info[data-sweep] {
+  color: #ffe4a3;
+  background: #38291e;
+  border: 1px solid #ffd65a9c;
+  border-radius: 6px;
+  padding: .18rem .42rem;
+}

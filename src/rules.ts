@@ -57,7 +57,7 @@ export function survivalResult(alive: readonly boolean[]) {
 export const PARTY_SIZE = 8;
 export const SPAWN_SHIELD_TICKS = 40;
 export const modes = {
-  survival: { name: 'Supervivencia', description: 'Gana el último luchador en pie.' },
+  survival: { name: 'Supervivencia', description: 'Gana el último en pie. Salta el barrido para recuperar resistencia o bloquéalo.' },
   score: { name: 'Refriega', description: 'Reaparece y suma 5 eliminaciones antes que los demás.' },
   football: { name: 'Fútbol', description: 'Golpea el balón. El primer equipo en marcar 3 goles gana.' },
   hill: { name: 'Rey de la Colina', description: 'Domina la zona con tu equipo durante 25 segundos.' },

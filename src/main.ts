@@ -1,3 +1,5 @@
+import { createSurvivalSweepArt } from './survival-sweep-art';
+import { survivalSweep, sweepMessage } from './survival-sweep';
 import { portraitLids } from './showcase';
 import * as T from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -7,7 +9,7 @@ import { arenas, type ArenaId } from './arenas';
 import { createDock } from './dock';
 import { createArenaWorld } from './arena-worlds';
 import { disposeScenery, type ArenaScenery } from './scenery';
-import { configureAudio, countdownSound, roundSound, sound, unlock } from './audio';
+import { sweepSound, configureAudio, countdownSound, roundSound, sound, unlock } from './audio';
 import { createEffects } from './effects';
 import { createController, navigateController } from './controller';
 import { bindingNames, bindingsList, keyLabel, standardKeys, validCode, type Binding } from './keyboard';
@@ -113,6 +115,14 @@ async function boot() {
   const messages = { jab: '', heavy: '¡GOLPE FUERTE!', block: 'BLOQUEO', parry: '¡PARRY!',
     break: 'GUARDIA ROTA', dodge: '', jump: '', ko: '¡KO!', fall: '¡FUERA!', swing: '' };
   let match: Match | undefined, network: NetworkRound | undefined, roomCode: string | undefined;
+  let sweepArt: ReturnType<typeof createSurvivalSweepArt> | undefined;
+  let announcedSweep=-1;
+  function clearSweep() {
+    if(sweepArt){scene.remove(sweepArt.root);sweepArt.dispose();sweepArt=undefined;}
+    const info=element('round-info');
+    info.removeAttribute('data-sweep');
+    announcedSweep=-1;
+  }
   let models: FighterModel[] = [];
   let objectiveArt: ReturnType<typeof createObjectiveArt> | undefined;
   let announcedGoals: readonly number[] = [0, 0];
@@ -638,6 +648,9 @@ async function boot() {
       roomCode = online?.code;
       seat = online?.you ?? 0;
       match = new Match(ids, gameMode, arena, practice, drill, difficulty);
+      clearSweep();
+      sweepArt=match.sweepEnabled?createSurvivalSweepArt(arena,reducedMotion):undefined;
+      if(sweepArt)scene.add(sweepArt.root);
       trainingHud.reset();
       rewardedRound = undefined;
       objectiveArt?.dispose();
@@ -720,6 +733,7 @@ async function boot() {
   async function back(online = false) {
     disconnect();
     match?.world.free();
+    clearSweep();
     match = undefined;
     touch.setVisible(false);
     trainingHud.reset();
@@ -843,7 +857,14 @@ async function boot() {
     const ticks = competition || objective ? Math.max(0, ROUND_LIMIT - round.tick) : round.tick;
     const seconds = Math.floor(ticks * STEP);
     element('clock').textContent = round.practice ? 'Libre' : clockTime(seconds);
-    element('round-info').textContent = round.practice ? (touch.available ? 'Práctica' :
+    const wave=round.sweepEnabled&&round.result===undefined?survivalSweep(round.arena,round.tick):undefined;
+    if(wave?.warning && wave.cycle!==announcedSweep){
+      announcedSweep=wave.cycle;
+      sweepSound();
+    }
+    const info=element('round-info');
+    info.toggleAttribute('data-sweep',Boolean(wave));
+    info.textContent = wave ? sweepMessage(wave) : round.practice ? (touch.available ? 'Práctica' :
       (element('round-info').dataset.reset ?? 'R') + ' · Reiniciar') : objective
       ? objective.mode === 'football' ? 'Meta · 3 goles' : objective.controller === null ? 'Zona neutral' : teamNames[objective.controller]
       : competition ? 'Meta · 5 KO' : round.fighters.filter(f => !f.eliminated).length + ' en pie';
@@ -1140,6 +1161,7 @@ async function boot() {
       camera.position.copy(desired);
       wasOpening = true;
     } else if (match) {
+      sweepArt?.update(match.tick,match.result!==undefined);
       frameCombat(match);
       if (snapCamera) {
         camera.position.copy(desired);

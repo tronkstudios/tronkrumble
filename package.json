@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "tsx --test src/rules.test.ts src/match.test.ts src/wire.test.ts src/progression.test.ts",
+    "test": "node --import tsx --test src/*.test.ts",
     "capture": "node scripts/capture.mjs",
     "test:browser": "node scripts/opening.mjs && node scripts/survival.mjs",
     "test:round-start": "node scripts/round-start.mjs",

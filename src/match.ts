@@ -1,3 +1,4 @@
+import { canBotJumpSweep, hasSweep, survivalSweep, SweepContacts, type Sweep } from './survival-sweep';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { difficulties, type Difficulty } from './ai';
 import { arenaSteering, arenaSupports, dock, dockFloors, footprints, type ArenaId } from './arenas';
@@ -40,6 +41,9 @@ export class Match {
   readonly fighters: Fighter[];
   readonly objective?: Objective;
   readonly training?: DefenseTraining;
+  readonly sweepEnabled: boolean;
+  private readonly sweepContacts = new SweepContacts();
+  private wave?: Sweep;
   readonly events: { kind: Effect; point: Point; angle: number; attack?: Attack; subject?: number; instigator?: number }[] = [];
   tick = 0;
   result: number | null | undefined;
@@ -49,6 +53,7 @@ export class Match {
   constructor(ids: readonly FighterId[], readonly mode: ModeId = 'survival', readonly arena: ArenaId = 'turbine',
     readonly practice = false, drill?: DefenseDrill, readonly difficulty: Difficulty = 'normal') {
     this.world.timestep = STEP;
+    this.sweepEnabled = hasSweep(mode,arena,practice,false);
     this.floors = this.createFloors();
     if (isTeamMode(mode)) this.objective = new Objective(mode, arena, this.world);
     this.fighters = ids.map((id, index) => this.spawn(id, index, ids.length));
@@ -259,6 +264,10 @@ export class Match {
   private bot(index: number, rival: Fighter | undefined): MoveInput {
     const f = this.fighters[index], b = f.body.translation();
     if (f.eliminated) return neutral;
+    if(this.difficulty!=='rookie' && f.grounded && !f.move && this.tick>=Math.max(f.recoil,f.lockedUntil) &&
+       canBotJumpSweep(this.arena,this.wave,b) &&
+       (this.difficulty==='expert' || ((this.wave!.cycle+index)%3)!==0))
+      return {...neutral,action:'jump'};
     const objective = this.objective;
     const rhythm = difficulties[this.difficulty];
     if (objective?.ball) {
@@ -405,6 +414,7 @@ export class Match {
   step(first: MoveInput | readonly (MoveInput | undefined)[], second?: MoveInput) {
     if (this.result !== undefined) return;
     this.tick++;
+    this.wave = this.sweepEnabled ? survivalSweep(this.arena,this.tick) : undefined;
     const supplied = Array.isArray(first) ? first : [first as MoveInput, second];
     const inputs = this.training ? this.trainingInputs(supplied[0]) : supplied;
     this.fighters.forEach((f, index) => {
@@ -420,6 +430,7 @@ export class Match {
     this.training?.finishAttempt(this.tick);
     const oldBall = this.objective?.ball?.translation();
     this.world.step();
+    if(this.wave)this.sweepContacts.apply(this.arena,this.tick,this.wave,this.fighters);
     for (const f of this.fighters) {
       if (f.eliminated) continue;
       const pos = f.body.translation();

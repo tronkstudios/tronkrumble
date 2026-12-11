@@ -147,3 +147,11 @@ export function countdownSound(go: boolean) {
   tone(context, master, at, go ? [525, 716, .14, .18] : [260, 186, .09, .16]);
   if (go) tone(context, master, at + .028, [745, 985, .12, .09]);
 }
+
+export function sweepSound() {
+  const c=context;
+  if (!c || c.state !== 'running' || muted) return;
+  const start=c.currentTime;
+  tone(c,master,start,[303,300,.12,.11]);
+  tone(c,master,start+.18,[403,422,.14,.12]);
+}
